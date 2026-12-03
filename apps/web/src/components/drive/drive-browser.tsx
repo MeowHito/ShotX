@@ -10,6 +10,7 @@ import {
 } from '@shotx/shared';
 import { Alert, Button, cn, Input, Skeleton } from '@shotx/ui';
 import {
+  BarChart3Icon,
   CloudUploadIcon,
   CopyIcon,
   DownloadIcon,
@@ -30,6 +31,7 @@ import {
   Share2Icon,
   SquareArrowOutUpRightIcon,
   Trash2Icon,
+  TypeIcon,
   UserPlusIcon,
   XIcon,
 } from 'lucide-react';
@@ -77,13 +79,12 @@ import { Breadcrumbs } from './breadcrumbs';
 import { DetailsPanel } from './details-panel';
 import { DriveGrid } from './drive-grid';
 import { EventDialog } from './event-dialog';
-import { type EventActions, ItemCard } from './item-card';
+import { EVENT_WIDE_CARD_PX, type EventActions, type EventTool, ItemCard } from './item-card';
 import { type BuildItemMenu, ItemMenuProvider, ItemMenus, type MenuEntry } from './item-menu';
 import { MoveDialog } from './move-dialog';
 import { NameDialog } from './name-dialog';
 import { QrDialog, type QrTarget } from './qr-dialog';
 import { RenameFilesDialog } from './rename-files-dialog';
-import { EVENT_OVERVIEW_PX } from './event-overview';
 import { type EventCounts, EventsOverview } from './events-overview';
 import { eventStatusOf } from './item-card';
 import { folderHref, SHARES_HREF, shareHref } from './paths';
@@ -104,6 +105,17 @@ const isReadyFile = (item: DriveItem): item is DriveFile =>
  * and border, then the caption).
  */
 const EVENT_CELL = { minCellPx: 220, cellAspect: 1.5, captionPx: 98, listRowPx: 96 } as const;
+/**
+ * The wide event cards (owner 2026-12-04): a fixed height, three to a row from about 1000 px of
+ * width, fewer below.
+ */
+const EVENT_WIDE_CELL = {
+  minCellPx: 300,
+  cellAspect: 0,
+  captionPx: EVENT_WIDE_CARD_PX,
+  minColumns: 1,
+  maxColumns: 3,
+} as const;
 
 /** ADR 0024: the event filter tabs (by link status). */
 const EVENT_TABS = ['all', 'active', 'paused', 'none'] as const;
@@ -134,6 +146,7 @@ export function DriveBrowser({
   startDownload?: (url: string, fileName?: string) => void;
 }) {
   const t = useTranslations();
+  const tTools = useTranslations('eventTools');
   const describe = useErrorMessage();
   const studio = useStudio();
   const apple = studio.apple;
@@ -358,7 +371,136 @@ export function DriveBrowser({
       },
       onCopyLink: link === null || link.status === 'revoked' ? null : () => void copyLink(link),
       overview,
+      tools: overview ? eventToolsFor(folder) : undefined,
     };
+  }
+
+  /**
+   * Every action of the event's ⋮ menu as an icon on the wide card (owner 2026-12-04): the link
+   * group, then managing the event, then the trash at the far end.
+   */
+  function eventToolsFor(folder: DriveFolder): EventTool[] {
+    const target = qrTargetOf(folder);
+    const link = folder.event?.link ?? null;
+    const live = link !== null && link.status !== 'revoked';
+    const paused = link?.status === 'paused';
+    const noLink = tTools('noLink');
+    const tools: EventTool[] = [
+      {
+        id: 'edit',
+        group: 'link',
+        icon: PencilIcon,
+        label: tTools('edit.label'),
+        detail: tTools('edit.detail'),
+        onSelect: () => setEditingEvent(folder),
+      },
+    ];
+    if (live) {
+      tools.push({
+        id: 'publish',
+        group: 'link',
+        icon: paused ? EyeIcon : EyeOffIcon,
+        label: tTools(paused ? 'publish.label' : 'unpublish.label'),
+        detail: tTools(paused ? 'publish.detail' : 'unpublish.detail'),
+        onSelect: () => void setPublished(folder, paused),
+      });
+    }
+    tools.push(
+      {
+        id: 'qr',
+        group: 'link',
+        icon: QrCodeIcon,
+        label: tTools('qr.label'),
+        detail: target === null ? noLink : tTools('qr.detail'),
+        disabled: target === null,
+        onSelect: () => {
+          if (target !== null) setQr(target);
+        },
+      },
+      {
+        id: 'stats',
+        group: 'link',
+        icon: BarChart3Icon,
+        label: tTools('stats.label'),
+        detail: tTools('stats.detail'),
+        ...(link === null
+          ? { onSelect: () => setEditingEvent(folder) }
+          : { href: shareHref(link.shareId) }),
+      },
+      {
+        id: 'copy-link',
+        group: 'link',
+        icon: LinkIcon,
+        label: tTools('copyLink.label'),
+        detail: live ? tTools('copyLink.detail') : noLink,
+        disabled: !live,
+        onSelect: () => {
+          if (live) void copyLink(link);
+        },
+      },
+      {
+        id: 'share',
+        group: 'link',
+        icon: UserPlusIcon,
+        label: tTools('share.label'),
+        detail: tTools('share.detail'),
+        onSelect: () => setSharing({ type: 'folder', id: folder.id, name: folder.name }),
+      },
+      {
+        id: 'download',
+        group: 'manage',
+        icon: DownloadIcon,
+        label: tTools('download.label'),
+        detail: tTools('download.detail'),
+        onSelect: () => void downloadZip(folder),
+      },
+      {
+        id: 'rename',
+        group: 'manage',
+        icon: TypeIcon,
+        label: tTools('rename.label'),
+        detail: tTools('rename.detail'),
+        onSelect: () => startRename([folder]),
+      },
+      {
+        id: 'move',
+        group: 'manage',
+        icon: FolderInputIcon,
+        label: tTools('move.label'),
+        detail: tTools('move.detail'),
+        onSelect: () => setMoving([folder]),
+      },
+    );
+    if (folder.coverFileId !== null) {
+      tools.push({
+        id: 'cover-reset',
+        group: 'manage',
+        icon: ImageOffIcon,
+        label: tTools('coverReset.label'),
+        detail: tTools('coverReset.detail'),
+        onSelect: () => void changeCover(folder.id, null),
+      });
+    }
+    tools.push(
+      {
+        id: 'info',
+        group: 'manage',
+        icon: InfoIcon,
+        label: tTools('info.label'),
+        detail: tTools('info.detail'),
+        onSelect: () => setDetails(folder),
+      },
+      {
+        id: 'trash',
+        group: 'danger',
+        icon: Trash2Icon,
+        label: tTools('trash.label'),
+        detail: tTools('trash.detail'),
+        destructive: true,
+        onSelect: () => void trash([folder]),
+      },
+    );
+    return tools;
   }
 
   async function copyLink(share: Pick<OwnerShare, 'url'>) {
@@ -744,7 +886,10 @@ export function DriveBrowser({
                 : undefined
             }
             eventActions={item.kind === 'folder' ? eventActionsFor(item) : undefined}
-            actions={kebab}
+            // Owner 2026-12-04: an event's checkbox always shows, and the wide card has its
+            // actions as icons instead of the ⋮ menu (right-click still opens the menu).
+            checkboxAlwaysVisible={item.kind === 'folder'}
+            actions={item.kind === 'folder' && overview ? undefined : kebab}
           />
         )}
       </ItemMenus>
@@ -1037,8 +1182,7 @@ export function DriveBrowser({
                     fetchNextPage={listing.fetchNextPage}
                     scrollToIndex={focusIndexIn(events)}
                     onColumnsChange={setEventColumns}
-                    {...EVENT_CELL}
-                    captionPx={EVENT_CELL.captionPx + (overview ? EVENT_OVERVIEW_PX : 0)}
+                    {...(overview ? EVENT_WIDE_CELL : EVENT_CELL)}
                     renderItem={renderItem}
                   />
                 ) : (

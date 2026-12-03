@@ -11,15 +11,23 @@ import {
   ImageIcon,
   LinkIcon,
   LoaderIcon,
+  type LucideIcon,
   PencilIcon,
   PlayIcon,
   QrCodeIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from 'react';
 import { useFormatBytes } from '@/lib/i18n/use-format';
-import { EventOverview } from './event-overview';
+import { EventQr, EventStats } from './event-overview';
 
 export type ItemLayout = 'grid' | 'list';
 
@@ -68,8 +76,120 @@ export interface EventActions {
   stats?: { href: string | null; onNoLink: () => void };
   /** ADR 0024: copy the event's link; null while it has none. */
   onCopyLink?: (() => void) | null;
-  /** Show the QR, screen and visitors overview under the card (grid layout, owner 2026-12-03). */
+  /**
+   * The wide card (grid layout on md+, owner 2026-12-03/04): cover on the left, the QR, screen
+   * and visitors overview beside it, and every action as an icon row along the bottom.
+   */
   overview?: boolean;
+  /** The icon row of the wide card: everything the ⋮ menu had (owner 2026-12-04). */
+  tools?: EventTool[];
+}
+
+/** One icon of the wide event card's action row; hovering shows its label and what it does. */
+export interface EventTool {
+  id: string;
+  label: string;
+  /** One short line under the label in the tooltip. */
+  detail: string;
+  icon: LucideIcon;
+  /** Tools of one group sit together; a divider separates groups. `danger` goes to the far end. */
+  group: 'link' | 'manage' | 'danger';
+  onSelect?: () => void;
+  /** A link instead of a button. */
+  href?: string;
+  disabled?: boolean;
+  destructive?: boolean;
+}
+
+/**
+ * Height of the wide event card (and its grid row): the 192 px cover beside the name and QR, the
+ * 130 px visitors and totals, and two 36 px rows of icons, with gaps, padding and borders.
+ */
+export const EVENT_WIDE_CARD_PX = 440;
+
+/** An icon button with a tooltip (label and one line of detail) above it, after a short hover. */
+function ToolButton({ tool, align }: { tool: EventTool; align: 'start' | 'center' | 'end' }) {
+  const tipId = useId();
+  const Icon = tool.icon;
+  const className = cn(
+    buttonVariants({ variant: 'ghost', size: 'icon' }),
+    'size-9 text-muted-foreground hover:text-foreground',
+    tool.destructive && 'hover:bg-destructive/10 hover:text-destructive',
+    tool.disabled && 'pointer-events-none opacity-40',
+  );
+  return (
+    <span className="group/tip relative flex">
+      {tool.href !== undefined && !tool.disabled ? (
+        <Link
+          href={tool.href}
+          className={className}
+          aria-label={tool.label}
+          aria-describedby={tipId}
+        >
+          <Icon aria-hidden />
+        </Link>
+      ) : (
+        <button
+          type="button"
+          className={className}
+          onClick={tool.onSelect}
+          aria-disabled={tool.disabled || undefined}
+          tabIndex={tool.disabled ? -1 : undefined}
+          aria-label={tool.label}
+          aria-describedby={tipId}
+        >
+          <Icon aria-hidden />
+        </button>
+      )}
+      <span
+        id={tipId}
+        role="tooltip"
+        className={cn(
+          'pointer-events-none absolute bottom-full z-30 mb-2 w-max max-w-60 translate-y-1 rounded-lg border bg-popover px-2.5 py-1.5 text-left opacity-0 shadow-lg transition duration-150',
+          'group-hover/tip:translate-y-0 group-hover/tip:opacity-100 group-hover/tip:delay-300 group-has-focus-visible/tip:translate-y-0 group-has-focus-visible/tip:opacity-100',
+          align === 'start' ? 'left-0' : align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2',
+        )}
+      >
+        <span className="block text-xs font-semibold text-popover-foreground">{tool.label}</span>
+        <span className="block text-[11px] leading-4 text-muted-foreground">{tool.detail}</span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The wide card's icons in two rows: the link's tools, then managing the event with the trash at
+ * the far end.
+ */
+function ToolRow({ tools, label }: { tools: EventTool[]; label: string }) {
+  const link = tools.filter((t) => t.group === 'link');
+  const manage = tools.filter((t) => t.group === 'manage');
+  const danger = tools.filter((t) => t.group === 'danger');
+  const alignOf = (i: number, count: number): 'start' | 'center' | 'end' =>
+    i < 2 ? 'start' : i >= count - 2 ? 'end' : 'center';
+  return (
+    <div
+      role="toolbar"
+      aria-label={label}
+      className="space-y-0.5 border-t border-border pt-1.5 dark:border-white/5"
+    >
+      <div className="flex items-center gap-0.5">
+        {link.map((tool, i) => (
+          <ToolButton key={tool.id} tool={tool} align={alignOf(i, 6)} />
+        ))}
+      </div>
+      <div className="flex items-center gap-0.5">
+        {manage.map((tool, i) => (
+          <ToolButton key={tool.id} tool={tool} align={alignOf(i, 6)} />
+        ))}
+        <span className="ml-auto flex items-center gap-0.5">
+          {danger.map((tool) => (
+            <ToolButton key={tool.id} tool={tool} align="end" />
+          ))}
+        </span>
+      </div>
+    </div>
+  );
 }
 
 /** The status of an event's link (ADR 0016): none, published, unpublished or expired. */
@@ -249,6 +369,7 @@ export function ItemCard({
   }, [focusRequest]);
 
   const list = layout === 'list';
+  const wide = !list && event !== null && eventActions?.overview === true;
   const visual = (
     <div
       className={cn(
@@ -257,9 +378,11 @@ export function ItemCard({
           ? event !== null
             ? 'aspect-[2/3] w-12 rounded-lg sm:w-14'
             : 'size-10 rounded-md'
-          : event !== null
-            ? 'aspect-[2/3] w-full rounded-lg'
-            : 'aspect-square w-full rounded-lg',
+          : wide
+            ? 'h-48 w-32 rounded-lg'
+            : event !== null
+              ? 'aspect-[2/3] w-full rounded-lg'
+              : 'aspect-square w-full rounded-lg',
       )}
     >
       {cover !== null ? (
@@ -304,7 +427,11 @@ export function ItemCard({
   const primaryClass = cn(
     'block min-w-0 text-left',
     focusRing,
-    list ? 'flex flex-1 items-center gap-3 rounded-md py-1' : 'w-full rounded-lg',
+    list
+      ? 'flex flex-1 items-center gap-3 rounded-md py-1'
+      : wide
+        ? 'shrink-0 rounded-lg'
+        : 'w-full rounded-lg',
   );
   const created = format.dateTime(new Date(item.createdAt), { dateStyle: 'medium' });
   const content =
@@ -444,6 +571,51 @@ export function ItemCard({
     );
   }
 
+  if (wide && event !== null && eventActions !== undefined) {
+    // The wide event card (owner 2026-12-04): three to a row, the cover beside the name and QR,
+    // the visitors under them, the checkbox always shown and the menu's actions as icons along
+    // the bottom.
+    return (
+      <div
+        className={cn(
+          'group relative flex h-full flex-col gap-2 rounded-2xl border bg-surface p-2 transition-[border-color,background-color,box-shadow] duration-200',
+          selected
+            ? 'border-primary bg-accent ring-1 ring-primary'
+            : 'border-border hover:border-indigo-400/40 hover:shadow-card dark:border-white/5',
+        )}
+      >
+        <div className="flex h-48 shrink-0 gap-3">
+          {primaryElement}
+          <div className="flex min-w-0 flex-1 flex-col pt-0.5">
+            <p
+              className="truncate font-display text-base font-semibold tracking-[-0.01em]"
+              title={item.name}
+            >
+              {item.name}
+            </p>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+              <CalendarIcon className="size-3.5 shrink-0" aria-hidden />
+              {created}
+            </p>
+            <span className="mt-1.5 flex">
+              <EventStatusBadge folder={event} />
+            </span>
+            <div className="mt-auto">
+              <EventQr folder={event} onQr={eventActions.onQr} />
+            </div>
+          </div>
+        </div>
+        <EventStats folder={event} />
+        {eventActions.tools !== undefined ? (
+          <div className="mt-auto">
+            <ToolRow tools={eventActions.tools} label={te('toolsFor', { name: item.name })} />
+          </div>
+        ) : null}
+        {checkbox}
+      </div>
+    );
+  }
+
   if (list) {
     return (
       <div
@@ -486,9 +658,6 @@ export function ItemCard({
             </span>
             <EventButtons name={item.name} actions={eventActions} labels="icon" />
           </div>
-          {eventActions.overview === true ? (
-            <EventOverview folder={event} onQr={eventActions.onQr} />
-          ) : null}
         </div>
       ) : (
         <div className="px-1 pt-2 pb-0.5">

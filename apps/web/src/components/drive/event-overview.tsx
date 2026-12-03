@@ -11,12 +11,6 @@ import { useShareStats } from '@/lib/studio/queries';
 
 /** Days of the visitors chart. */
 export const OVERVIEW_DAYS = 7;
-/**
- * Height the overview adds under an event card's buttons (8 px margin + a fixed 216 px box), so
- * the virtualized grid can size its rows. Every card's box is the same height, with or without a
- * link.
- */
-export const EVENT_OVERVIEW_PX = 224;
 const DAY_MS = 86_400_000;
 /** The visitors series colour (the overview's visitors tile). */
 const VISITORS = 'bg-(--series-visitors)';
@@ -35,59 +29,77 @@ export function lastDays(count: number, now = new Date()): string[] {
 }
 
 /**
- * The overview under each event card (owner 2026-12-03, replacing ADR 0024's side inspector):
- * a QR of the link with save and the latest-photos screen (ADR 0033), and the visitors of the
- * last week with the event's totals (GET /shares/:id/stats).
+ * The event card's QR (owner 2026-12-03, replacing ADR 0024's side inspector; laid out for the
+ * wide card 2026-12-04): a QR of the link with save and the latest-photos screen (ADR 0033), the
+ * links beside the QR when the column has room and under it otherwise. 110 px high at most.
  */
-export function EventOverview({
-  folder,
-  onQr,
-}: {
-  folder: DriveFolder;
-  onQr: (() => void) | null;
-}) {
+export function EventQr({ folder, onQr }: { folder: DriveFolder; onQr: (() => void) | null }) {
   const t = useTranslations('eventOverview');
   const link = folder.event?.link ?? null;
-  const live = link !== null && link.status !== 'revoked';
+  if (link === null || link.status === 'revoked') {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-dashed border-border p-2 text-xs text-muted-foreground dark:border-white/10">
+        <QrCodeIcon className="size-5 shrink-0 opacity-60" aria-hidden />
+        <p className="line-clamp-3">{t('noLink')}</p>
+      </div>
+    );
+  }
+  const linkClass =
+    'flex max-w-full items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-50 dark:text-cyan-300';
+  return (
+    <div className="@container">
+      <div className="flex flex-col gap-1.5 @min-[210px]:flex-row @min-[210px]:items-center @min-[210px]:gap-2.5">
+        <QrPreview url={link.url} />
+        <div className="min-w-0 space-y-1">
+          <p className="hidden truncate text-xs font-semibold @min-[210px]:block">
+            {t('scanTitle')}
+          </p>
+          <button
+            type="button"
+            className={linkClass}
+            onClick={() => onQr?.()}
+            disabled={onQr === null}
+            title={t('saveQr')}
+          >
+            <QrCodeIcon className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{t('saveQr')}</span>
+          </button>
+          {/* ADR 0033: the event screen (newest photos + this QR) for a monitor at the event. */}
+          <a
+            href={displayUrlOf(link.url)}
+            target="_blank"
+            rel="noreferrer"
+            className={linkClass}
+            title={t('openDisplay')}
+          >
+            <MonitorIcon className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{t('openDisplay')}</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The event's visitors of the last week and its totals (GET /shares/:id/stats), across the card
+ * under the cover. 130 px high, with or without a link (EVENT_WIDE_CARD_PX counts it).
+ */
+export function EventStats({ folder }: { folder: DriveFolder }) {
+  const t = useTranslations('eventOverview');
+  const link = folder.event?.link ?? null;
   return (
     <div
-      className="mt-2 h-[216px] overflow-hidden border-t border-border pt-2.5 dark:border-white/5"
+      className="h-[130px] overflow-hidden"
       aria-label={t('label', { name: folder.name })}
       role="group"
     >
-      {live ? (
-        <div className="space-y-2.5">
-          <div className="flex h-16 items-center gap-2.5">
-            <QrPreview url={link.url} />
-            <div className="min-w-0 space-y-1">
-              <p className="truncate text-xs font-semibold">{t('scanTitle')}</p>
-              <button
-                type="button"
-                className="flex max-w-full items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-50 dark:text-cyan-300"
-                onClick={() => onQr?.()}
-                disabled={onQr === null}
-              >
-                <QrCodeIcon className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{t('saveQr')}</span>
-              </button>
-              {/* ADR 0033: the event screen (newest photos + this QR) for a monitor at the event. */}
-              <a
-                href={displayUrlOf(link.url)}
-                target="_blank"
-                rel="noreferrer"
-                className="flex max-w-full items-center gap-1 text-xs font-medium text-primary hover:underline dark:text-cyan-300"
-              >
-                <MonitorIcon className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{t('openDisplay')}</span>
-              </a>
-            </div>
-          </div>
-          <VisitorsChart shareId={link.shareId} />
-        </div>
+      {link !== null && link.status !== 'revoked' ? (
+        <VisitorsChart shareId={link.shareId} />
       ) : (
         <div className="flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 text-center text-xs text-muted-foreground dark:border-white/10">
-          <QrCodeIcon className="size-6 opacity-60" aria-hidden />
-          <p>{t('noLink')}</p>
+          <CalendarDaysIcon className="size-5 opacity-60" aria-hidden />
+          <p>{t('noStats')}</p>
         </div>
       )}
     </div>

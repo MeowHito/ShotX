@@ -17,8 +17,15 @@ const CAPTION_PX = 64;
 /** Height of a row in the list layout (a 44 px touch target plus padding). */
 const LIST_ROW_PX = 56;
 
-export function columnsFor(width: number, minCellPx = MIN_CELL_PX, gapPx = GAP_PX): number {
-  return Math.max(2, Math.floor((width + gapPx) / (minCellPx + gapPx)));
+export function columnsFor(
+  width: number,
+  minCellPx = MIN_CELL_PX,
+  gapPx = GAP_PX,
+  minColumns = 2,
+  maxColumns = Number.POSITIVE_INFINITY,
+): number {
+  const fit = Math.floor((width + gapPx) / (minCellPx + gapPx));
+  return Math.min(maxColumns, Math.max(minColumns, fit));
 }
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -64,6 +71,10 @@ export interface DriveGridProps<T extends { id: string }> {
   /** Height of a row in the list layout (default 56 px). */
   listRowPx?: number;
   gapPx?: number;
+  /** Fewest columns in the grid layout (default 2). */
+  minColumns?: number;
+  /** Most columns in the grid layout (default: as many as fit). */
+  maxColumns?: number;
   layout?: 'grid' | 'list';
   /** Scroll this item index into view (keyboard focus). */
   scrollToIndex?: number | null;
@@ -84,6 +95,8 @@ export function DriveGrid<T extends { id: string }>({
   cellAspect = 1,
   listRowPx = LIST_ROW_PX,
   gapPx = GAP_PX,
+  minColumns = 2,
+  maxColumns,
   layout = 'grid',
   scrollToIndex = null,
   onColumnsChange,
@@ -92,7 +105,7 @@ export function DriveGrid<T extends { id: string }>({
   const GAP = list ? 4 : gapPx;
   const containerRef = useRef<HTMLDivElement>(null);
   const { width, top } = useBox(containerRef);
-  const columns = list ? 1 : columnsFor(width || 360, minCellPx, GAP);
+  const columns = list ? 1 : columnsFor(width || 360, minCellPx, GAP, minColumns, maxColumns);
   const cellWidth = ((width || 360) - GAP * (columns - 1)) / columns;
   const rowHeight = list ? listRowPx + GAP : Math.round(cellWidth * cellAspect + captionPx + GAP);
   const rowCount = Math.ceil(items.length / columns);
