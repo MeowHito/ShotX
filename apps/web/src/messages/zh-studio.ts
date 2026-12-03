@@ -608,19 +608,15 @@ export const zhStudio: StudioMessages = {
     },
     noMatch: '没有符合筛选条件的活动',
   },
-  eventInspector: {
+  eventOverview: {
     label: '{name} 概览',
-    title: '活动概览',
     noLink: '尚无链接。点击“编辑活动”发布。',
     scanTitle: '用手机扫码查看',
-    scanHint: 'iOS 和 Android 均可直接打开分享页',
     saveQr: '保存二维码',
     openDisplay: '打开最新照片屏幕',
     visitorsWeek: '最近 7 天访客',
     visitorsTotal: '共 {count, number} 人',
     totals: { visitors: '访客', downloads: '下载', scans: '人脸扫描' },
-    edit: '编辑活动',
-    manage: '管理链接',
   },
   itemMenu: {
     download: '下载',

@@ -648,19 +648,15 @@ export const enStudio: StudioMessages = {
     },
     noMatch: 'No events match the filter',
   },
-  eventInspector: {
+  eventOverview: {
     label: 'Overview of {name}',
-    title: 'Event overview',
     noLink: 'No link yet. Press “Edit event” to publish.',
     scanTitle: 'Scan on a phone',
-    scanHint: 'Opens the share page on iOS and Android',
     saveQr: 'Save QR code',
     openDisplay: 'Open the latest-photos screen',
     visitorsWeek: 'Visitors, last 7 days',
     visitorsTotal: '{count, number} in all',
     totals: { visitors: 'Visitors', downloads: 'Downloads', scans: 'Face scans' },
-    edit: 'Edit event',
-    manage: 'Manage link',
   },
   itemMenu: {
     download: 'Download',

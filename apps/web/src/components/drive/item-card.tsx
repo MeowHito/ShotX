@@ -19,6 +19,7 @@ import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
 import { useFormatBytes } from '@/lib/i18n/use-format';
+import { EventOverview } from './event-overview';
 
 export type ItemLayout = 'grid' | 'list';
 
@@ -61,14 +62,14 @@ export interface EventActions {
   /** Null while the event has no link (the QR button is disabled). */
   onQr: (() => void) | null;
   /**
-   * ADR 0024: this event's numbers. Wide screens (`media`) show them in the inspector
-   * (`onInspect`); others open the link's page (`href`), or call `onInspect` without a link.
+   * ADR 0024: this event's numbers: the link's page (`href`), or `onNoLink` (the edit dialog,
+   * where the link is made) while it has none.
    */
-  stats?: { href: string | null; media: string; onInspect: () => void };
+  stats?: { href: string | null; onNoLink: () => void };
   /** ADR 0024: copy the event's link; null while it has none. */
   onCopyLink?: (() => void) | null;
-  /** ADR 0024: the event shown in the inspector. */
-  inspected?: boolean;
+  /** Show the QR, screen and visitors overview under the card (grid layout, owner 2026-12-03). */
+  overview?: boolean;
 }
 
 /** The status of an event's link (ADR 0016): none, published, unpublished or expired. */
@@ -135,7 +136,7 @@ function EventButtons({
           size="icon"
           variant="ghost"
           className="size-9 max-sm:hidden"
-          onClick={actions.stats.onInspect}
+          onClick={actions.stats.onNoLink}
           aria-label={te('statsFor', { name })}
           title={te('stats')}
         >
@@ -144,13 +145,6 @@ function EventButtons({
       ) : actions.stats !== undefined && actions.stats.href !== null ? (
         <Link
           href={actions.stats.href}
-          onClick={(event) => {
-            const stats = actions.stats;
-            if (stats !== undefined && window.matchMedia(stats.media).matches) {
-              event.preventDefault();
-              stats.onInspect();
-            }
-          }}
           className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-9 max-sm:hidden')}
           aria-label={te('statsFor', { name })}
           title={te('stats')}
@@ -419,9 +413,7 @@ export function ItemCard({
           'group flex h-full items-center gap-2 rounded-2xl border p-2 pr-1.5 transition-[border-color,background-color,box-shadow] duration-150',
           selected
             ? 'border-primary bg-accent'
-            : eventActions.inspected === true
-              ? 'border-indigo-400/40 bg-surface shadow-featured'
-              : 'border-border bg-surface hover:border-indigo-400/40 dark:border-white/5',
+            : 'border-border bg-surface hover:border-indigo-400/40 dark:border-white/5',
         )}
       >
         {checkbox}
@@ -494,6 +486,9 @@ export function ItemCard({
             </span>
             <EventButtons name={item.name} actions={eventActions} labels="icon" />
           </div>
+          {eventActions.overview === true ? (
+            <EventOverview folder={event} onQr={eventActions.onQr} />
+          ) : null}
         </div>
       ) : (
         <div className="px-1 pt-2 pb-0.5">

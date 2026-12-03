@@ -83,7 +83,7 @@ import { MoveDialog } from './move-dialog';
 import { NameDialog } from './name-dialog';
 import { QrDialog, type QrTarget } from './qr-dialog';
 import { RenameFilesDialog } from './rename-files-dialog';
-import { EventInspector } from './event-inspector';
+import { EVENT_OVERVIEW_PX } from './event-overview';
 import { type EventCounts, EventsOverview } from './events-overview';
 import { eventStatusOf } from './item-card';
 import { folderHref, SHARES_HREF, shareHref } from './paths';
@@ -98,15 +98,19 @@ type Notice = {
 const isReadyFile = (item: DriveItem): item is DriveFile =>
   item.kind === 'file' && item.status === 'ready';
 
-/** Event cards (ADR 0016): a 4:3 cover over the name, created date, status and buttons. */
-const EVENT_CELL = { minCellPx: 220, cellAspect: 0.75, captionPx: 112, listRowPx: 96 } as const;
+/**
+ * Event cards (ADR 0016): a 2:3 cover (ADR 0028) over the name, created date, status and
+ * buttons. A card measures 1.5 × its width + 98 px (the cover is the width less 14 px of padding
+ * and border, then the caption).
+ */
+const EVENT_CELL = { minCellPx: 220, cellAspect: 1.5, captionPx: 98, listRowPx: 96 } as const;
 
 /** ADR 0024: the event filter tabs (by link status). */
 const EVENT_TABS = ['all', 'active', 'paused', 'none'] as const;
 type EventTab = (typeof EVENT_TABS)[number];
 
-/** Screens where the event inspector sits beside the list (Tailwind `xl`). */
-const INSPECTOR_MEDIA = '(min-width: 1280px)';
+/** Screens where each event card shows its overview underneath (Tailwind `md`). */
+const OVERVIEW_MEDIA = '(min-width: 768px)';
 
 /** The QR target of an event, or null while it has no link. */
 function qrTargetOf(folder: DriveFolder): QrTarget | null {
@@ -168,9 +172,8 @@ export function DriveBrowser({
   const gridRef = useRef<HTMLDivElement>(null);
   const [eventTab, setEventTab] = useState<EventTab>('all');
   const [eventQuery, setEventQuery] = useState('');
-  const [inspectedId, setInspectedId] = useState<string | null>(null);
-  // ADR 0024: the inspector mounts only where it shows (no QR or stats requests on phones).
-  const wide = useMediaQuery(INSPECTOR_MEDIA);
+  // The card overviews mount only where they show (no QR or stats requests on phones).
+  const wide = useMediaQuery(OVERVIEW_MEDIA);
 
   const items = listing.items;
   // Folders come first in every listing (drive cursor), so the two sections keep that order.
@@ -188,11 +191,8 @@ export function DriveBrowser({
       (eventTab === 'all' || eventStatusOf(e) === eventTab) &&
       (needle === '' || e.name.toLowerCase().includes(needle)),
   );
-  const inspected =
-    allEvents.find((e) => e.id === inspectedId) ??
-    allEvents.find((e) => eventStatusOf(e) === 'active') ??
-    allEvents[0] ??
-    null;
+  // Owner 2026-12-03: the QR, screen and visitors sit under each event card (grid, root only).
+  const overview = folderId === null && wide && layout === 'grid';
   const fileItems = items.filter((i) => i.kind === 'file');
   const uploadsBlocked = usage.data?.uploadsBlockedBy ?? null;
   const selection = [...selected.values()];
@@ -350,18 +350,14 @@ export function DriveBrowser({
     return {
       onEdit: () => setEditingEvent(folder),
       onQr: target === null ? null : () => setQr(target),
-      // ADR 0024: wide screens show the numbers beside the list; others open the link's page
-      // (an event without a link opens its edit dialog, where the link is made).
+      // ADR 0024: the link's page (an event without a link opens its edit dialog, where the
+      // link is made).
       stats: {
         href: link === null ? null : shareHref(link.shareId),
-        media: INSPECTOR_MEDIA,
-        onInspect: () => {
-          setInspectedId(folder.id);
-          if (!window.matchMedia(INSPECTOR_MEDIA).matches) setEditingEvent(folder);
-        },
+        onNoLink: () => setEditingEvent(folder),
       },
       onCopyLink: link === null || link.status === 'revoked' ? null : () => void copyLink(link),
-      inspected: folderId === null && wide && inspected?.id === folder.id,
+      overview,
     };
   }
 
@@ -1030,48 +1026,26 @@ export function DriveBrowser({
                     {t('event.events')}
                   </h2>
                 ) : null}
-                <div
-                  className={cn(
-                    folderId === null &&
-                      wide &&
-                      inspected !== null &&
-                      'grid grid-cols-[minmax(0,1fr)_21rem] items-start gap-5',
-                  )}
-                >
-                  <div className="min-w-0">
-                    {events.length > 0 ? (
-                      <DriveGrid
-                        items={events}
-                        layout={layout}
-                        label={t('event.events')}
-                        loadingMoreLabel={t('drive.loadingMore')}
-                        hasNextPage={fileItems.length === 0 && listing.hasNextPage}
-                        isFetchingNextPage={fileItems.length === 0 && listing.isFetchingNextPage}
-                        fetchNextPage={listing.fetchNextPage}
-                        scrollToIndex={focusIndexIn(events)}
-                        onColumnsChange={setEventColumns}
-                        {...EVENT_CELL}
-                        renderItem={renderItem}
-                      />
-                    ) : (
-                      <p className="studio-card px-4 py-10 text-center text-sm text-muted-foreground">
-                        {t('events.noMatch')}
-                      </p>
-                    )}
-                  </div>
-                  {folderId === null && wide && inspected !== null ? (
-                    <div className="sticky top-[5.5rem]">
-                      <EventInspector
-                        folder={inspected}
-                        onEdit={() => setEditingEvent(inspected)}
-                        onQr={() => {
-                          const target = qrTargetOf(inspected);
-                          if (target !== null) setQr(target);
-                        }}
-                      />
-                    </div>
-                  ) : null}
-                </div>
+                {events.length > 0 ? (
+                  <DriveGrid
+                    items={events}
+                    layout={layout}
+                    label={t('event.events')}
+                    loadingMoreLabel={t('drive.loadingMore')}
+                    hasNextPage={fileItems.length === 0 && listing.hasNextPage}
+                    isFetchingNextPage={fileItems.length === 0 && listing.isFetchingNextPage}
+                    fetchNextPage={listing.fetchNextPage}
+                    scrollToIndex={focusIndexIn(events)}
+                    onColumnsChange={setEventColumns}
+                    {...EVENT_CELL}
+                    captionPx={EVENT_CELL.captionPx + (overview ? EVENT_OVERVIEW_PX : 0)}
+                    renderItem={renderItem}
+                  />
+                ) : (
+                  <p className="studio-card px-4 py-10 text-center text-sm text-muted-foreground">
+                    {t('events.noMatch')}
+                  </p>
+                )}
               </section>
             ) : null}
             {fileItems.length > 0 ? (

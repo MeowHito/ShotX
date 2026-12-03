@@ -1167,19 +1167,15 @@ export const th = {
     },
     noMatch: 'ไม่มีอีเวนต์ที่ตรงกับตัวกรอง',
   },
-  eventInspector: {
+  eventOverview: {
     label: 'ภาพรวมของ {name}',
-    title: 'ภาพรวมอีเวนต์',
     noLink: 'ยังไม่มีลิงก์ กด “แก้ไขอีเวนต์” เพื่อเผยแพร่',
     scanTitle: 'สแกนดูบนมือถือ',
-    scanHint: 'เปิดหน้าแชร์ได้ทันทีทั้ง iOS และ Android',
     saveQr: 'บันทึก QR Code',
     openDisplay: 'เปิดจอแสดงภาพล่าสุด',
     visitorsWeek: 'ผู้เข้าชม 7 วันล่าสุด',
     visitorsTotal: 'รวม {count, number} คน',
     totals: { visitors: 'ผู้เข้าชม', downloads: 'ดาวน์โหลด', scans: 'สแกนหน้า' },
-    edit: 'แก้ไขอีเวนต์',
-    manage: 'จัดการลิงก์',
   },
   itemMenu: {
     download: 'ดาวน์โหลด',
