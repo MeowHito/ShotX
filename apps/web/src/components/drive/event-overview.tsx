@@ -45,7 +45,7 @@ export function EventQr({ folder, onQr }: { folder: DriveFolder; onQr: (() => vo
     );
   }
   const linkClass =
-    'flex max-w-full items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-50 dark:text-cyan-300';
+    'flex max-w-full items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-50 dark:text-cyan-300 dark:hover:text-cyan-200';
   return (
     <div className="@container">
       <div className="flex flex-col gap-1.5 @min-[190px]:flex-row @min-[190px]:items-center @min-[190px]:gap-2.5">
