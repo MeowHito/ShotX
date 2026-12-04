@@ -115,13 +115,15 @@ const EVENT_WIDE_CELL = {
   captionPx: EVENT_WIDE_CARD_PX,
   minColumns: 1,
   maxColumns: 3,
+  /** The detailed list row: a 96 px cover, its 4 px focus room, padding and borders. */
+  listRowPx: 122,
 } as const;
 
 /** ADR 0024: the event filter tabs (by link status). */
 const EVENT_TABS = ['all', 'active', 'paused', 'none'] as const;
 type EventTab = (typeof EVENT_TABS)[number];
 
-/** Screens where each event card shows its overview underneath (Tailwind `md`). */
+/** Screens where event cards and rows show their QR, visitors and icons (Tailwind `md`). */
 const OVERVIEW_MEDIA = '(min-width: 768px)';
 
 /** The QR target of an event, or null while it has no link. */
@@ -205,7 +207,8 @@ export function DriveBrowser({
       (needle === '' || e.name.toLowerCase().includes(needle)),
   );
   // Owner 2026-12-03: the QR, screen and visitors sit under each event card (grid, root only).
-  const overview = folderId === null && wide && layout === 'grid';
+  // Owner 2026-12-04: the list rows show as much (QR, visitors, every action as an icon).
+  const overview = folderId === null && wide;
   const fileItems = items.filter((i) => i.kind === 'file');
   const uploadsBlocked = usage.data?.uploadsBlockedBy ?? null;
   const selection = [...selected.values()];

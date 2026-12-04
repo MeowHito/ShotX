@@ -161,7 +161,16 @@ function ToolButton({ tool, align }: { tool: EventTool; align: 'start' | 'center
  * The wide card's icons in two rows: the link's tools, then managing the event with the trash at
  * the far end.
  */
-function ToolRow({ tools, label }: { tools: EventTool[]; label: string }) {
+function ToolRow({
+  tools,
+  label,
+  bare = false,
+}: {
+  tools: EventTool[];
+  label: string;
+  /** No divider above (the list row, where the icons sit at the end). */
+  bare?: boolean;
+}) {
   const link = tools.filter((t) => t.group === 'link');
   const manage = tools.filter((t) => t.group === 'manage');
   const danger = tools.filter((t) => t.group === 'danger');
@@ -171,7 +180,11 @@ function ToolRow({ tools, label }: { tools: EventTool[]; label: string }) {
     <div
       role="toolbar"
       aria-label={label}
-      className="space-y-0.5 border-t border-border pt-1.5 dark:border-white/5"
+      className={cn(
+        'space-y-0.5',
+        !bare && 'border-t border-border pt-1.5 dark:border-white/5',
+        bare && 'shrink-0',
+      )}
     >
       <div className="flex items-center gap-0.5">
         {link.map((tool, i) => (
@@ -190,6 +203,15 @@ function ToolRow({ tools, label }: { tools: EventTool[]; label: string }) {
       </div>
     </div>
   );
+}
+
+/** A link path as people read it: Thai slugs decoded from their %E0%B8… form. */
+function readablePath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
 }
 
 /** The status of an event's link (ADR 0016): none, published, unpublished or expired. */
@@ -370,14 +392,22 @@ export function ItemCard({
 
   const list = layout === 'list';
   const wide = !list && event !== null && eventActions?.overview === true;
+  /** The detailed event row (list layout on md+, owner 2026-12-04): as much as the wide card. */
+  const detailed = list && event !== null && eventActions?.overview === true;
+  const linkPath =
+    event?.event?.link != null && event.event.link.status !== 'revoked'
+      ? readablePath(event.event.link.path)
+      : null;
   const visual = (
     <div
       className={cn(
         'relative flex shrink-0 items-center justify-center overflow-hidden bg-muted',
         list
-          ? event !== null
-            ? 'aspect-[2/3] w-12 rounded-lg sm:w-14'
-            : 'size-10 rounded-md'
+          ? detailed
+            ? 'h-24 w-16 rounded-lg'
+            : event !== null
+              ? 'aspect-[2/3] w-12 rounded-lg sm:w-14'
+              : 'size-10 rounded-md'
           : wide
             ? 'h-48 w-32 rounded-lg'
             : event !== null
@@ -435,7 +465,32 @@ export function ItemCard({
   );
   const created = format.dateTime(new Date(item.createdAt), { dateStyle: 'medium' });
   const content =
-    list && event !== null ? (
+    detailed && event !== null ? (
+      <>
+        {visual}
+        <span className="min-w-0 flex-1 space-y-1">
+          <span
+            className="block truncate font-display text-base font-semibold tracking-[-0.01em]"
+            title={item.name}
+          >
+            {item.name}
+          </span>
+          <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+            <CalendarIcon className="size-3.5 shrink-0" aria-hidden />
+            {te('created', { date: created })}
+          </span>
+          <span className="flex min-w-0 items-center gap-2">
+            <EventStatusBadge folder={event} />
+            {linkPath !== null ? (
+              <span className="flex min-w-0 items-center gap-1 font-mono text-xs text-primary dark:text-cyan-300">
+                <LinkIcon className="size-3 shrink-0" aria-hidden />
+                <span className="truncate">{linkPath}</span>
+              </span>
+            ) : null}
+          </span>
+        </span>
+      </>
+    ) : list && event !== null ? (
       <>
         {visual}
         <span className="min-w-0 flex-1 space-y-1">
@@ -529,6 +584,36 @@ export function ItemCard({
       />
     </label>
   );
+
+  if (detailed && event !== null && eventActions !== undefined) {
+    // The detailed event row (owner 2026-12-04): cover, name, date, status and link; the QR and
+    // the week's visitors when the row has room (QR from 900 px, visitors from 700 px); then
+    // every action as icons. The checkbox always shows.
+    return (
+      <div
+        className={cn(
+          '@container group h-full rounded-2xl border p-2 pr-3 transition-[border-color,background-color,box-shadow] duration-150',
+          selected
+            ? 'border-primary bg-accent'
+            : 'border-border bg-surface hover:border-indigo-400/40 dark:border-white/5',
+        )}
+      >
+        <div className="flex h-full items-center gap-3">
+          {checkbox}
+          {primaryElement}
+          <div className="hidden w-[200px] shrink-0 @min-[900px]:block">
+            <EventQr folder={event} onQr={eventActions.onQr} />
+          </div>
+          <div className="hidden w-44 shrink-0 @min-[700px]:block">
+            <EventStats folder={event} compact />
+          </div>
+          {eventActions.tools !== undefined ? (
+            <ToolRow tools={eventActions.tools} label={te('toolsFor', { name: item.name })} bare />
+          ) : null}
+        </div>
+      </div>
+    );
+  }
 
   if (list && event !== null && eventActions !== undefined) {
     // The event row (ADR 0016, restyled by ADR 0024): cover, name and date, status and link chip,

@@ -48,10 +48,10 @@ export function EventQr({ folder, onQr }: { folder: DriveFolder; onQr: (() => vo
     'flex max-w-full items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-50 dark:text-cyan-300';
   return (
     <div className="@container">
-      <div className="flex flex-col gap-1.5 @min-[210px]:flex-row @min-[210px]:items-center @min-[210px]:gap-2.5">
+      <div className="flex flex-col gap-1.5 @min-[190px]:flex-row @min-[190px]:items-center @min-[190px]:gap-2.5">
         <QrPreview url={link.url} />
         <div className="min-w-0 space-y-1">
-          <p className="hidden truncate text-xs font-semibold @min-[210px]:block">
+          <p className="hidden truncate text-xs font-semibold @min-[190px]:block">
             {t('scanTitle')}
           </p>
           <button
@@ -85,17 +85,23 @@ export function EventQr({ folder, onQr }: { folder: DriveFolder; onQr: (() => vo
  * The event's visitors of the last week and its totals (GET /shares/:id/stats), across the card
  * under the cover. 130 px high, with or without a link (EVENT_WIDE_CARD_PX counts it).
  */
-export function EventStats({ folder }: { folder: DriveFolder }) {
+export function EventStats({
+  folder,
+  compact = false,
+}: {
+  folder: DriveFolder;
+  compact?: boolean;
+}) {
   const t = useTranslations('eventOverview');
   const link = folder.event?.link ?? null;
   return (
     <div
-      className="h-[130px] overflow-hidden"
+      className={cn('overflow-hidden', compact ? 'h-24' : 'h-[130px]')}
       aria-label={t('label', { name: folder.name })}
       role="group"
     >
       {link !== null && link.status !== 'revoked' ? (
-        <VisitorsChart shareId={link.shareId} />
+        <VisitorsChart shareId={link.shareId} compact={compact} />
       ) : (
         <div className="flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 text-center text-xs text-muted-foreground dark:border-white/10">
           <CalendarDaysIcon className="size-5 opacity-60" aria-hidden />
@@ -128,7 +134,8 @@ function QrPreview({ url }: { url: string }) {
   );
 }
 
-function VisitorsChart({ shareId }: { shareId: string }) {
+/** `compact`: the list row's 96 px version (shorter bars, no day letters, slimmer totals). */
+function VisitorsChart({ shareId, compact }: { shareId: string; compact: boolean }) {
   const t = useTranslations('eventOverview');
   const format = useFormatter();
   const [days] = useState(() => lastDays(OVERVIEW_DAYS));
@@ -142,7 +149,7 @@ function VisitorsChart({ shareId }: { shareId: string }) {
   const hovered = hover === null ? undefined : days[hover];
 
   return (
-    <div className="space-y-2.5">
+    <div className={compact ? 'space-y-2' : 'space-y-2.5'}>
       <div className="space-y-1">
         <div className="flex h-4 items-baseline justify-between gap-2 text-[11px]">
           <p className="flex min-w-0 items-center gap-1 font-semibold text-muted-foreground">
@@ -155,7 +162,11 @@ function VisitorsChart({ shareId }: { shareId: string }) {
               : `${format.dateTime(new Date(`${hovered}T12:00:00Z`), { day: 'numeric', month: 'short' })} · ${format.number(values[hover ?? 0] ?? 0)}`}
           </p>
         </div>
-        <div className="flex h-10 items-end gap-1" aria-hidden onMouseLeave={() => setHover(null)}>
+        <div
+          className={cn('flex items-end gap-1', compact ? 'h-7' : 'h-10')}
+          aria-hidden
+          onMouseLeave={() => setHover(null)}
+        >
           {values.map((v, i) => (
             <div
               key={days[i]}
@@ -175,24 +186,37 @@ function VisitorsChart({ shareId }: { shareId: string }) {
             </div>
           ))}
         </div>
-        <div
-          className="flex h-3.5 gap-1 text-center text-[10px] leading-3.5 text-muted-foreground"
-          aria-hidden
-        >
-          {days.map((d) => (
-            <span key={d} className="flex-1 truncate">
-              {day(d)}
-            </span>
-          ))}
-        </div>
+        {compact ? null : (
+          <div
+            className="flex h-3.5 gap-1 text-center text-[10px] leading-3.5 text-muted-foreground"
+            aria-hidden
+          >
+            {days.map((d) => (
+              <span key={d} className="flex-1 truncate">
+                {day(d)}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
       <dl className="grid grid-cols-3 gap-1.5 text-center">
         {(['visitors', 'downloads', 'scans'] as const).map((key) => (
-          <div key={key} className="min-w-0 rounded-md bg-muted/70 px-1 py-1 dark:bg-background/60">
+          <div
+            key={key}
+            className={cn(
+              'min-w-0 rounded-md bg-muted/70 px-1 dark:bg-background/60',
+              compact ? 'py-0.5' : 'py-1',
+            )}
+          >
             <dt className="truncate text-[10px] leading-3.5 text-muted-foreground">
               {t(`totals.${key}`)}
             </dt>
-            <dd className="font-display text-sm leading-5 font-bold tabular-nums">
+            <dd
+              className={cn(
+                'font-display text-sm font-bold tabular-nums',
+                compact ? 'leading-4' : 'leading-5',
+              )}
+            >
               {format.number(totals?.[key] ?? 0)}
             </dd>
           </div>
