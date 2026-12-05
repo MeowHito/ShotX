@@ -64,13 +64,22 @@ export function useShare(id: string) {
   });
 }
 
-export function useShareStats(id: string, range: ShareStatsQuery) {
+/**
+ * A share's stats days. `live`: refetched every STATS_LIVE_REFRESH_MS while the tab is visible,
+ * for figures that stay on screen during an event (the event cards); the rollup they read runs
+ * every few minutes (SCHEDULE_STATS_ROLLUP_HOURLY_CRON in production).
+ */
+export function useShareStats(id: string, range: ShareStatsQuery, { live = false } = {}) {
   const api = useApiClient();
   return useQuery({
     queryKey: studioKeys.stats(id, range),
     queryFn: ({ signal }) => api.call(SHARE_ROUTES.stats, { params: { id }, query: range, signal }),
+    refetchInterval: live ? STATS_LIVE_REFRESH_MS : false,
   });
 }
+
+/** How often live stats are refetched. */
+export const STATS_LIVE_REFRESH_MS = 60_000;
 
 /** Shares changed: their lists, and the drive (each event shows its link's status, ADR 0016). */
 function useInvalidateShares() {

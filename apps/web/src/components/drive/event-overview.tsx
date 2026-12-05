@@ -139,7 +139,7 @@ function VisitorsChart({ shareId, compact }: { shareId: string; compact: boolean
   const t = useTranslations('eventOverview');
   const format = useFormatter();
   const [days] = useState(() => lastDays(OVERVIEW_DAYS));
-  const stats = useShareStats(shareId, { from: days[0], to: days.at(-1) });
+  const stats = useShareStats(shareId, { from: days[0], to: days.at(-1) }, { live: true });
   const [hover, setHover] = useState<number | null>(null);
   const byDate = new Map((stats.data?.days ?? []).map((d) => [d.date, d]));
   const values = days.map((d) => byDate.get(d)?.visitors ?? 0);
