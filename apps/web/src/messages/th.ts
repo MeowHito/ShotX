@@ -1192,6 +1192,9 @@ export const th = {
     openDisplay: 'เปิดจอแสดงภาพล่าสุด',
     visitorsWeek: 'ผู้เข้าชม 7 วันล่าสุด',
     visitorsTotal: 'รวม {count, number} คน',
+    photos: '{count, number} ภาพ',
+    videos: '{count, number} วิดีโอ',
+    photosLoading: 'กำลังนับภาพ…',
     totals: { visitors: 'ผู้เข้าชม', downloads: 'ดาวน์โหลด', scans: 'สแกนหน้า' },
   },
   itemMenu: {

@@ -679,6 +679,9 @@ export const enStudio: StudioMessages = {
     openDisplay: 'Open the latest-photos screen',
     visitorsWeek: 'Visitors, last 7 days',
     visitorsTotal: '{count, number} in all',
+    photos: '{count, plural, one {# photo} other {# photos}}',
+    videos: '{count, plural, one {# video} other {# videos}}',
+    photosLoading: 'Counting photos…',
     totals: { visitors: 'Visitors', downloads: 'Downloads', scans: 'Face scans' },
   },
   itemMenu: {

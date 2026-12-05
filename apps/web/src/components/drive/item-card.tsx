@@ -27,7 +27,7 @@ import {
   useRef,
 } from 'react';
 import { useFormatBytes } from '@/lib/i18n/use-format';
-import { EventQr, EventStats } from './event-overview';
+import { EventPhotoCount, EventQr, EventStats } from './event-overview';
 
 export type ItemLayout = 'grid' | 'list';
 
@@ -479,6 +479,7 @@ export function ItemCard({
             <CalendarIcon className="size-3.5 shrink-0" aria-hidden />
             {te('created', { date: created })}
           </span>
+          <EventPhotoCount folderId={event.id} />
           <span className="flex min-w-0 items-center gap-2">
             <EventStatusBadge folder={event} />
             {linkPath !== null ? (
@@ -682,6 +683,9 @@ export function ItemCard({
               <CalendarIcon className="size-3.5 shrink-0" aria-hidden />
               {created}
             </p>
+            <span className="mt-0.5 block">
+              <EventPhotoCount folderId={event.id} />
+            </span>
             <span className="mt-1.5 flex">
               <EventStatusBadge folder={event} />
             </span>

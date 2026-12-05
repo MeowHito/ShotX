@@ -2,11 +2,12 @@
 
 import type { DriveFolder } from '@shotx/shared';
 import { cn } from '@shotx/ui';
-import { CalendarDaysIcon, MonitorIcon, QrCodeIcon } from 'lucide-react';
+import { CalendarDaysIcon, ImageIcon, MonitorIcon, QrCodeIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState } from 'react';
 import { displayUrlOf } from '@/components/shares/link-display-picker';
+import { useFolderSummary } from '@/lib/drive/queries';
 import { useShareStats } from '@/lib/studio/queries';
 
 /** Days of the visitors chart. */
@@ -109,6 +110,34 @@ export function EventStats({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The event's photos (owner 2026-12-05), and its videos when it has any: every file of the folder
+ * and its subfolders (GET /drive/folders/:id/summary), refreshed every minute during an event.
+ * One 16 px line, under the date.
+ */
+export function EventPhotoCount({ folderId }: { folderId: string }) {
+  const t = useTranslations('eventOverview');
+  const summary = useFolderSummary(folderId, { live: true });
+  const data = summary.data;
+  return (
+    <span className="flex h-4 min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <ImageIcon className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate">
+        {data === undefined ? (
+          t('photosLoading')
+        ) : (
+          <>
+            <span className="font-semibold text-foreground">
+              {t('photos', { count: data.imageCount })}
+            </span>
+            {data.videoCount > 0 ? ` · ${t('videos', { count: data.videoCount })}` : null}
+          </>
+        )}
+      </span>
+    </span>
   );
 }
 

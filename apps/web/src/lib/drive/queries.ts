@@ -397,6 +397,19 @@ export function useItemInfo(item: { kind: 'file' | 'folder'; id: string } | null
   return { file, folder };
 }
 
+/**
+ * A folder's summary (photos and videos of its whole subtree). `live`: refetched every minute while
+ * the tab is visible, for the event cards while photos keep arriving during an event.
+ */
+export function useFolderSummary(id: string, { live = false } = {}) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: driveKeys.folderSummary(id),
+    queryFn: ({ signal }) => api.call(DRIVE_ROUTES.folderSummary, { params: { id }, signal }),
+    refetchInterval: live ? 60_000 : false,
+  });
+}
+
 /** Ref of an item for trash/restore/move bodies. */
 export function itemRef(item: { kind: 'folder' | 'file'; id: string }): DriveItemRef {
   return { kind: item.kind, id: item.id };

@@ -633,6 +633,9 @@ export const zhStudio: StudioMessages = {
     openDisplay: '打开最新照片屏幕',
     visitorsWeek: '最近 7 天访客',
     visitorsTotal: '共 {count, number} 人',
+    photos: '{count, number} 张照片',
+    videos: '{count, number} 个视频',
+    photosLoading: '正在统计照片…',
     totals: { visitors: '访客', downloads: '下载', scans: '人脸扫描' },
   },
   itemMenu: {
