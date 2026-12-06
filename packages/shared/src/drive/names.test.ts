@@ -62,12 +62,25 @@ describe('availableDriveName', () => {
     expect(availableDriveName('Day 1.5', 'folder', taken('day 1.5'))).toBe('Day 1.5 (2)');
   });
 
+  it('numbers uploads with #n (ADR 0034)', () => {
+    expect(availableDriveName('IMG_0001.JPG', 'file', taken('img_0001.jpg'), 'hash')).toBe(
+      'IMG_0001 #2.JPG',
+    );
+    expect(
+      availableDriveName('IMG_0001.JPG', 'file', taken('IMG_0001.JPG', 'IMG_0001 #2.JPG'), 'hash'),
+    ).toBe('IMG_0001 #3.JPG');
+    expect(driveNameSchema.safeParse('IMG_0001 #2.JPG').success).toBe(true);
+  });
+
   it('stays within 255 bytes', () => {
     const long = `${'ก'.repeat(83)}.jpg`;
     const name = numberedDriveName(long, 'file', 10);
     expect(utf8(name)).toBeLessThanOrEqual(255);
     expect(name.endsWith(' (10).jpg')).toBe(true);
     expect(driveNameSchema.safeParse(name).success).toBe(true);
+    const hashed = numberedDriveName(long, 'file', 10, 'hash');
+    expect(utf8(hashed)).toBeLessThanOrEqual(255);
+    expect(hashed.endsWith(' #10.jpg')).toBe(true);
   });
 
   it('gives up eventually', () => {

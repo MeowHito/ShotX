@@ -78,6 +78,7 @@ interface Queued {
   relativePath: string | null;
   dest: string | null;
   key: string;
+  sourceSha256: string | null;
 }
 
 /** The upload queue: records what was added; tests end uploads with finish(). */
@@ -90,11 +91,17 @@ function fakeUploads(options: { reject?: (name: string) => boolean } = {}) {
     queued,
     removed,
     uploads: {
-      add(file: File, relativePath: string | null, dest: string | null, key: string) {
+      add(
+        file: File,
+        relativePath: string | null,
+        dest: string | null,
+        key: string,
+        sourceSha256: string | null,
+      ) {
         if (options.reject?.(file.name)) return { status: 'rejected' as const };
         n += 1;
         const id = `u${n}`;
-        queued.set(id, { file, relativePath, dest, key });
+        queued.set(id, { file, relativePath, dest, key, sourceSha256 });
         return { status: 'queued' as const, id };
       },
       watch(l: (id: string, outcome: SyncUploadOutcome) => void) {
@@ -356,6 +363,37 @@ describe('FolderSyncEngine', () => {
     expect([...uploads.queued.values()].find((q) => q.file.name === 'IMG_2.jpg')?.file.size).toBe(
       10,
     );
+  });
+
+  it('ADR 0034: sends the SHA-256 of the file on disk, not of the watermarked upload', async () => {
+    const folder = fakeFolder('Export');
+    folder.put('IMG_1.jpg', 3);
+    const { engine, uploads } = makeEngine();
+    engine.setPrepare((file) =>
+      Promise.resolve(new File(['watermarked!'], file.name, { type: 'image/jpeg' })),
+    );
+    await setUp(engine, folder);
+    await engine.tick();
+    const [queued] = [...uploads.queued.values()];
+    // SHA-256 of three zero bytes (the fake file's content).
+    expect(queued?.sourceSha256).toBe(
+      '709e80c88487a2411e1ee4dfb9f22a861492d20c4765150c0c794abd70f8147c',
+    );
+  });
+
+  it('ADR 0034: a file rewritten after its upload (a reused name) goes up again', async () => {
+    const folder = fakeFolder('Export');
+    folder.put('IMG_0001.jpg', 10, 1000);
+    const { engine, uploads } = makeEngine();
+    await setUp(engine, folder);
+    await engine.tick();
+    uploads.finish('IMG_0001.jpg');
+    await flush();
+    // The card was cleared and a new photo got the same name.
+    folder.put('IMG_0001.jpg', 12, 2000);
+    await engine.tick();
+    await engine.tick();
+    expect([...uploads.queued.values()].map((q) => q.file.size)).toEqual([12]);
   });
 
   it('ADR 0021: a failing prepare step never sends the photo without its watermark; it retries', async () => {

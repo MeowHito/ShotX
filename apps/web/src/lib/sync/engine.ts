@@ -13,9 +13,11 @@ import type { LedgerEntry, LedgerOutcome, SyncDestination, SyncJob, SyncStore } 
  * has finished writing it, and a post-processor such as a Lightroom watermark plugin, which
  * rewrites the file right after export, is done too), and only if the ledger hasn't handled that
  * version yet. Uploads go through the studio's normal upload queue with
- * `onNameConflict: 'fail'`, so a name already in the drive folder is NAME_TAKEN, recorded as
- * `exists` and never uploaded twice, from this browser or any other. At most `maxQueued` files
- * are in the queue at once; the rest wait for the next scans.
+ * `onNameConflict: 'skipSame'` and the SHA-256 of the file as it is on disk (ADR 0034): a photo
+ * the drive folder already has is NAME_TAKEN, recorded as `exists` and never uploaded twice, from
+ * this browser or any other; a new photo whose camera reused a name already there is stored as
+ * `name #2.ext`. At most `maxQueued` files are in the queue at once; the rest wait for the next
+ * scans.
  */
 
 export type SyncStatus =
@@ -99,6 +101,8 @@ export interface SyncUploads {
     relativePath: string | null,
     destinationId: string | null,
     clientUploadId: string,
+    /** ADR 0034: SHA-256 (lowercase hex) of the file on disk, before `prepare`; null if unread. */
+    sourceSha256: string | null,
   ): SyncAddResult;
   watch(listener: (id: string, outcome: SyncUploadOutcome) => void): () => void;
   remove(id: string): void;
@@ -114,7 +118,7 @@ export interface SyncEngineConfig {
   intervalMs: number;
   /**
    * How long a file must be untouched (now − lastModified) before it is uploaded. A version
-   * uploaded too early can't be replaced: the rewritten file is then NAME_TAKEN (`exists`).
+   * uploaded too early can't be replaced: the rewritten file then goes up as `name #2.ext`.
    */
   settleMs: number;
   maxQueued: number;
@@ -138,6 +142,14 @@ export interface SyncEngineDeps {
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (timer: unknown) => void;
   newId?: () => string;
+  /** SHA-256 of a file as lowercase hex (ADR 0034); a throw sends the file without it. */
+  digest?: (file: File) => Promise<string>;
+}
+
+/** SHA-256 of a file's bytes, lowercase hex. */
+export async function sha256Hex(file: Blob): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export interface SyncSetup {
@@ -213,6 +225,7 @@ export class FolderSyncEngine {
       setTimer: (run, ms) => setTimeout(run, ms),
       clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
       newId: () => crypto.randomUUID(),
+      digest: sha256Hex,
       ...deps,
     };
   }
@@ -508,6 +521,8 @@ export class FolderSyncEngine {
             .record(job.jobId, [{ path: file.path, entry }])
             .catch(() => undefined);
         }
+        // Of the file as it is on disk, so a watermark doesn't change it (ADR 0034).
+        const sourceSha256 = await this.deps.digest(data).catch(() => null);
         let upload = data;
         if (this.prepare !== null) {
           try {
@@ -522,6 +537,7 @@ export class FolderSyncEngine {
           file.relativePath,
           job.destination.id,
           clientUploadId,
+          sourceSha256,
         );
         if (added.status === 'queued') {
           this.inFlight.set(added.id, { file, sig });

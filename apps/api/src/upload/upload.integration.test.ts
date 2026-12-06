@@ -142,7 +142,7 @@ for (const backend of DATABASE_BACKENDS) {
       expect(first.body.file.folderId).toBe(day1?.id);
       const second = await init(me, { name: 'A.JPG', relativePath: 'event/Day 1' });
       expect(second.body.createdFolders).toEqual([]);
-      expect(second.body.file).toMatchObject({ folderId: day1?.id, name: 'A (2).JPG' });
+      expect(second.body.file).toMatchObject({ folderId: day1?.id, name: 'A #2.JPG' });
       const fail = await init(me, {
         name: 'a.jpg',
         relativePath: 'Event/Day 1',
@@ -156,6 +156,48 @@ for (const backend of DATABASE_BACKENDS) {
       // The multipart upload opened for the failed init was aborted, and nothing stays reserved.
       expect(api.storage.calls.filter((c) => c.startsWith('abort'))).not.toHaveLength(0);
       expect(await api.usage(me.id)).toMatchObject({ reservedBytes: 24 * MiB });
+    });
+
+    it('skipSame: answers NAME_TAKEN for a photo already there, renames a new one #2 (ADR 0034)', async () => {
+      const me = await api.photographer();
+      const hashA = 'a'.repeat(64);
+      const hashB = 'b'.repeat(64);
+      const hashC = 'c'.repeat(64);
+      // Past the init rate window (3 a minute here) before each one.
+      const sync = (body: Partial<UploadInitBody>) => {
+        api.clock.advance(61_000);
+        return init(me, { onNameConflict: 'skipSame', ...body });
+      };
+
+      const first = await sync({ sourceSha256: hashA });
+      expect(first.status).toBe(201);
+      expect(first.body.file.name).toBe('IMG_0001.JPG');
+      expect((await row(first.body.fileId))?.sourceSha256).toBe(hashA);
+
+      // The same photo again (another browser, a new sync job): skipped, nothing opened.
+      const opened = api.storage.calls.length;
+      const again = await sync({ sourceSha256: hashA });
+      expect(again.status).toBe(409);
+      expect(again.body).toMatchObject({ code: 'NAME_TAKEN', details: { name: 'IMG_0001.JPG' } });
+      expect(api.storage.calls.length).toBe(opened);
+
+      // The camera reused the name for a new photo: renamed.
+      const second = await sync({ sourceSha256: hashB });
+      expect(second.status).toBe(201);
+      expect(second.body.file.name).toBe('IMG_0001 #2.JPG');
+      const third = await sync({ sourceSha256: hashC });
+      expect(third.body.file.name).toBe('IMG_0001 #3.JPG');
+      // The second photo synced again is found under its #2 name.
+      expect((await sync({ sourceSha256: hashB })).status).toBe(409);
+
+      // A file without a source hash holds the name: the same size counts as the same photo.
+      api.clock.advance(61_000);
+      const plain = await init(me, { name: 'IMG_0002.JPG' });
+      expect(plain.status).toBe(201);
+      const hashD = 'd'.repeat(64);
+      expect((await sync({ name: 'IMG_0002.JPG', sourceSha256: hashD })).status).toBe(409);
+      const other = await sync({ name: 'IMG_0002.JPG', size: 13 * MiB, sourceSha256: hashD });
+      expect(other.body.file.name).toBe('IMG_0002 #2.JPG');
     });
 
     it("can't upload into another photographer's folder", async () => {

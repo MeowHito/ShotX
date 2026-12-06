@@ -46,10 +46,18 @@ export function driveNameKey(name: string): string {
 }
 
 /**
- * `name` if its key is free, otherwise the first free `stem (n).ext` (files) or `name (n)`
- * (folders) for n = 2, 3, …, shortened so it stays within 255 UTF-8 bytes. `isTaken` gets
- * {@link driveNameKey} keys. For the API when an upload asks for `onNameConflict: 'rename'` and
- * when restoring from trash into a folder that has a new item with the same name.
+ * How a numbered variant is written: `paren` gives `stem (n).ext` / `name (n)` (copies, restores
+ * from trash, folders), `hash` gives `stem #n.ext` (a file uploaded where the name is taken, ADR
+ * 0034: a camera that reused `IMG_0001.JPG` gets `IMG_0001 #2.JPG`).
+ */
+export type DriveNameNumbering = 'paren' | 'hash';
+
+/**
+ * `name` if its key is free, otherwise the first free numbered variant ({@link numberedDriveName})
+ * for n = 2, 3, …, shortened so it stays within 255 UTF-8 bytes. `isTaken` gets
+ * {@link driveNameKey} keys. For the API when an upload or a copy asks for
+ * `onNameConflict: 'rename'` and when restoring from trash into a folder that has a new item with
+ * the same name.
  *
  * Throws RangeError after 10,000 attempts.
  */
@@ -57,20 +65,34 @@ export function availableDriveName(
   name: string,
   kind: 'folder' | 'file',
   isTaken: (key: string) => boolean,
+  numbering: DriveNameNumbering = 'paren',
 ): string {
   if (!isTaken(driveNameKey(name))) return name;
   for (let n = 2; n <= 10_000; n++) {
-    const candidate = numberedDriveName(name, kind, n);
+    const candidate = numberedDriveName(name, kind, n, numbering);
     if (!isTaken(driveNameKey(candidate))) return candidate;
   }
   throw new RangeError('No free name found after 10,000 attempts');
 }
 
-/** `stem (n).ext` for files, `name (n)` for folders, within 255 UTF-8 bytes. */
-export function numberedDriveName(name: string, kind: 'folder' | 'file', n: number): string {
+/** The text before the number of a numbered variant: ` (` or ` #`. */
+export function driveNameNumberTag(numbering: DriveNameNumbering): string {
+  return numbering === 'hash' ? ' #' : ' (';
+}
+
+/**
+ * `stem (n).ext` / `stem #n.ext` for files, `name (n)` / `name #n` for folders, within 255 UTF-8
+ * bytes.
+ */
+export function numberedDriveName(
+  name: string,
+  kind: 'folder' | 'file',
+  n: number,
+  numbering: DriveNameNumbering = 'paren',
+): string {
   const ext =
     kind === 'file' && fileExtension(name) !== null ? name.slice(name.lastIndexOf('.')) : '';
-  const tag = ` (${n})`;
+  const tag = numbering === 'hash' ? ` #${n}` : ` (${n})`;
   const budget = ORIGINAL_NAME_MAX_BYTES - utf8ByteLength(tag + ext);
   let stem = '';
   let used = 0;

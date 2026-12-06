@@ -26,7 +26,7 @@ import {
   type uploadInitBodySchema,
   type UploadInitResponse,
 } from '@shotx/shared';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { type ApiConfig, apiSendsMediaJobs } from '../config';
 import { type Db, isUniqueViolation, type Queryable, type Tx } from '../db/db';
@@ -43,7 +43,7 @@ import {
   takePackagePhotos,
 } from '../packages/package-state';
 import { DriveFileMapper, toDriveFolder } from '../drive/media-urls';
-import { folderParentIs, withFreeName } from '../drive/names';
+import { fileFolderIs, folderParentIs, withFreeName } from '../drive/names';
 import { ApiError, notFound } from '../http/api-error';
 import { validationError } from '../http/zod';
 import {
@@ -65,6 +65,9 @@ import type { EventLog } from '../infra/events';
 type InitBody = z.output<typeof uploadInitBodySchema>;
 
 const uploadNotFound = () => new ApiError('UPLOAD_NOT_FOUND', 'No pending upload with this id');
+
+const nameTaken = (name: string) =>
+  new ApiError('NAME_TAKEN', 'A file with this name already exists here', { kind: 'file', name });
 
 /** ETags compare without their surrounding quotes (clients may send either form). */
 export function normalizeEtag(etag: string): string {
@@ -219,6 +222,14 @@ export class UploadService {
           if (next.created) created.push(next.folder);
           parent = next.folder;
         }
+        // ADR 0034: folder sync skips a photo the folder already has before anything is opened;
+        // a new photo with a taken name is renamed `name #2.ext` below.
+        if (
+          body.onNameConflict === 'skipSame' &&
+          (await this.alreadyHere(tx, ownerId, parent?.id ?? null, body))
+        ) {
+          throw nameTaken(body.name);
+        }
 
         const fileId = await newId(tx);
         const key = originalKey({
@@ -275,6 +286,7 @@ export class UploadService {
               // complete use this plan even if UPLOAD_PART_BYTES changes meanwhile.
               uploadPartBytes: plan.partSize,
               clientUploadId: body.clientUploadId ?? null,
+              sourceSha256: body.sourceSha256 ?? null,
               uploadExpiresAt: expiresAt,
             })
             .returning();
@@ -283,18 +295,13 @@ export class UploadService {
           try {
             inserted = await tx.transaction((sp) => insert(sp, body.name));
           } catch (error) {
-            if (isUniqueViolation(error)) {
-              throw new ApiError('NAME_TAKEN', 'A file with this name already exists here', {
-                kind: 'file',
-                name: body.name,
-              });
-            }
+            if (isUniqueViolation(error)) throw nameTaken(body.name);
             throw error;
           }
         } else {
           inserted = await withFreeName(
             tx,
-            { ownerId, kind: 'file', parentId: folderId, name: body.name },
+            { ownerId, kind: 'file', parentId: folderId, name: body.name, numbering: 'hash' },
             insert,
           );
         }
@@ -376,8 +383,42 @@ export class UploadService {
   }
 
   /**
+   * ADR 0034 (`skipSame`): whether the target folder already has this photo. Only when the name
+   * is taken there: then a live file in the folder with the same `sourceSha256`, or, if the file
+   * holding the name was stored without a source hash (uploaded before migration 0024, or by
+   * hand), that file having the same size. A free name is never "already here".
+   */
+  private async alreadyHere(
+    q: Queryable,
+    ownerId: string,
+    folderId: string | null,
+    body: InitBody,
+  ): Promise<boolean> {
+    const live = and(
+      eq(files.ownerId, ownerId),
+      fileFolderIs(folderId),
+      isNull(files.deletedAt),
+      ne(files.status, 'failed'),
+    );
+    const [holder] = await q
+      .select({ sizeBytes: files.sizeBytes, sourceSha256: files.sourceSha256 })
+      .from(files)
+      .where(and(live, sql`${driveNameKeySql(files.name)} = ${driveNameKey(body.name)}`));
+    if (holder === undefined) return false;
+    if (body.sourceSha256 !== undefined) {
+      const [same] = await q
+        .select({ id: files.id })
+        .from(files)
+        .where(and(live, eq(files.sourceSha256, body.sourceSha256)))
+        .limit(1);
+      if (same !== undefined) return true;
+    }
+    return holder.sourceSha256 === null && holder.sizeBytes === body.size;
+  }
+
+  /**
    * Whether a retried init declares the same file as the stored row: size, canonical MIME, the
-   * name in the original's key (the display name may have been renamed to ` (2)`), and the
+   * name in the original's key (the display name may have been renamed to ` #2`), and the
    * folder that folderId + relativePath resolve to now.
    */
   private async sameDeclaration(

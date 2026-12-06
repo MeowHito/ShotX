@@ -241,6 +241,12 @@ export const files = pgTable(
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
     /** Lowercase hex, set by the worker. */
     sha256: text('sha256'),
+    /**
+     * Lowercase hex SHA-256 of the photographer's own file before the browser changed it (a
+     * folder sync's watermark), sent by folder sync at upload init (migration 0024, ADR 0034).
+     * Tells a photo already in the folder from a new one whose camera reused the name.
+     */
+    sourceSha256: text('source_sha256'),
     s3Key: text('s3_key').notNull(),
     thumbKey: text('thumb_key'),
     previewKey: text('preview_key'),
@@ -384,6 +390,10 @@ export const files = pgTable(
     check('files_name_valid', sql`length(${t.name}) BETWEEN 1 AND 1024`),
     check('files_size_nonnegative', sql`${t.sizeBytes} >= 0`),
     check('files_sha256_hex', sql`${t.sha256} IS NULL OR ${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    check(
+      'files_source_sha256_hex',
+      sql`${t.sourceSha256} IS NULL OR ${t.sourceSha256} ~ '^[0-9a-f]{64}$'`,
+    ),
     check(
       'files_dimensions_positive',
       sql`(${t.width} IS NULL OR ${t.width} > 0) AND (${t.height} IS NULL OR ${t.height} > 0)`,

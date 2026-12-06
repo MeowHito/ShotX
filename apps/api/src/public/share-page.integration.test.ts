@@ -14,6 +14,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATABASE_BACKENDS, type TestDatabase } from '../testing/database';
 import { TestApi } from '../testing/harness';
+import { insertReadyFile } from '../testing/seed';
 
 const meta = (token: string) => apiPath(P.meta, { token });
 const items = (token: string, q = '') => `${apiPath(P.items, { token })}${q}`;
@@ -337,7 +338,7 @@ for (const backend of DATABASE_BACKENDS) {
         });
       });
 
-      it('pages items newest first by (taken_at, created_at, id) with signed, cacheable URLs', async () => {
+      it('pages items newest upload first by (created_at, id) with signed, cacheable URLs', async () => {
         const { share, files } = await gallery();
         const b = api.browser();
         const page1 = shareItemsResponseSchema.parse(
@@ -361,6 +362,22 @@ for (const backend of DATABASE_BACKENDS) {
         const item = page1.items[0];
         expect(item?.thumbUrl).toContain('Signature=');
         expect(JSON.stringify(page1)).not.toContain('amazonaws.com');
+      });
+
+      it("puts the newest upload first even when a camera's clock is years ahead", async () => {
+        const owner = await api.photographer();
+        const folder = await api.folder(owner.id);
+        const wrongClock = await insertReadyFile(api.db, owner.id, {
+          name: 'DSC01781.JPG',
+          folderId: folder.id,
+          takenAt: new Date('2028-12-06T01:42:24Z'),
+        });
+        const later = await api.file(owner.id, folder.id, 'DAY04-499.jpg');
+        const share = await api.share(owner.id, { folderId: folder.id });
+        const page = shareItemsResponseSchema.parse(
+          (await api.browser().request('GET', items(share.token))).body,
+        );
+        expect(page.items.map((i) => i.id)).toEqual([later.id, wrongClock.id]);
       });
 
       it('rejects cursors of another share', async () => {

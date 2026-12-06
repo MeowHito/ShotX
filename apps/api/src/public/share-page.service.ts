@@ -47,8 +47,12 @@ import { type ShareItemRow, shareItemColumns, shareItemsScope, toShareItem } fro
 export const faceSearchDisabled = () =>
   new ApiError('FEATURE_DISABLED', 'Face search is not available', { feature: 'face_search' });
 
-/** Sort key of share items, as PostgreSQL text (full microseconds; see shareItemsCursorSchema). */
-const ITEM_KEY = sql<string>`coalesce(${files.takenAt}, ${files.createdAt})`;
+/**
+ * Sort key of share items, as PostgreSQL text (full microseconds; see shareItemsCursorSchema): the
+ * upload time (owner, 2026-12-06). Not the camera's taken_at: a camera whose clock was set to 2028
+ * kept its photos above every newer upload.
+ */
+const ITEM_KEY = sql<string>`${files.createdAt}`;
 
 /** RATE_LIMITED with Retry-After. */
 export async function enforceRate(
@@ -266,7 +270,7 @@ export class SharePageService {
   // --- GET /s/:token/items -------------------------------------------------------------------------
 
   /**
-   * One page of ready, live files in scope, by (coalesce(taken_at, created_at), id). In face_only
+   * One page of ready, live files in scope, newest upload first by (created_at, id). In face_only
    * mode only files of the viewer's face-search result (an empty page without one). One `view`
    * activity event per page.
    */

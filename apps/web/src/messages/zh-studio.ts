@@ -835,7 +835,8 @@ export const zhStudio: StudioMessages = {
       keepOpen:
         '请让 Snap 保持在一个标签页中打开。可以切换到 Snap 的其他页面，但关闭标签页或浏览器会停止同步。',
       noSleep: '活动期间，请设置电脑不要进入睡眠。',
-      noDuplicates: '与 Snap 文件夹中已有照片同名的照片不会重复上传。',
+      noDuplicates:
+        'Snap 文件夹中已有的照片不会重复上传。文件名相同但是新照片（相机编号重新开始）会以 #2 上传，例如 IMG_0001 #2.JPG。',
     },
   },
   designs: {

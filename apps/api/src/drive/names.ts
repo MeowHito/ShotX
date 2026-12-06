@@ -1,5 +1,11 @@
 import { driveNameKeySql, files, folders } from '@shotx/db';
-import { availableDriveName, driveNameKey, fileExtension } from '@shotx/shared';
+import {
+  availableDriveName,
+  type DriveNameNumbering,
+  driveNameKey,
+  driveNameNumberTag,
+  fileExtension,
+} from '@shotx/shared';
 import { and, eq, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 import { isUniqueViolation, type Queryable, type Tx } from '../db/db';
 
@@ -18,8 +24,8 @@ export function fileFolderIs(folderId: string | null): SQL {
 }
 
 /**
- * Name keys of live siblings that `name` or its numbered variants (`name (n)`, `stem (n).ext`)
- * could collide with, for availableDriveName. Long names whose numbered variants are shortened
+ * Name keys of live siblings that `name` or its numbered variants (`name (n)`, `stem (n).ext`, or
+ * with `hash` numbering `stem #n.ext`) could collide with, for availableDriveName. Long names whose numbered variants are shortened
  * may not all be found; inserts still rely on the unique index and retry ({@link withFreeName}).
  */
 export async function takenNameKeys(
@@ -28,12 +34,13 @@ export async function takenNameKeys(
   kind: 'folder' | 'file',
   parentId: string | null,
   name: string,
+  numbering: DriveNameNumbering = 'paren',
 ): Promise<Set<string>> {
   const key = driveNameKey(name);
   const ext =
     kind === 'file' && fileExtension(name) !== null ? key.slice(key.lastIndexOf('.')) : '';
   const stem = key.slice(0, key.length - ext.length);
-  const pattern = `${likeEscape(stem)} (%`;
+  const pattern = `${likeEscape(stem)}${driveNameNumberTag(numbering)}%`;
   if (kind === 'folder') {
     const nameKey = driveNameKeySql(folders.name);
     const found = await q
@@ -74,12 +81,26 @@ const NAME_ATTEMPTS = 25;
  */
 export async function withFreeName<T>(
   tx: Tx,
-  input: { ownerId: string; kind: 'folder' | 'file'; parentId: string | null; name: string },
+  input: {
+    ownerId: string;
+    kind: 'folder' | 'file';
+    parentId: string | null;
+    name: string;
+    numbering?: DriveNameNumbering;
+  },
   write: (sp: Tx, name: string) => Promise<T>,
 ): Promise<T> {
-  const taken = await takenNameKeys(tx, input.ownerId, input.kind, input.parentId, input.name);
+  const numbering = input.numbering ?? 'paren';
+  const taken = await takenNameKeys(
+    tx,
+    input.ownerId,
+    input.kind,
+    input.parentId,
+    input.name,
+    numbering,
+  );
   for (let attempt = 0; attempt < NAME_ATTEMPTS; attempt++) {
-    const candidate = availableDriveName(input.name, input.kind, (k) => taken.has(k));
+    const candidate = availableDriveName(input.name, input.kind, (k) => taken.has(k), numbering);
     try {
       return await tx.transaction((sp) => write(sp, candidate));
     } catch (error) {

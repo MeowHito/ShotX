@@ -200,10 +200,12 @@ export function FolderSyncProvider({
   // The upload queue as of this render (set before init runs: effects run in order).
   useEffect(() => {
     engine.setUploads({
-      add: (file, relativePath, destinationId, clientUploadId) => {
-        const [result] = addFiles([{ file, relativePath, clientUploadId }], destinationId, {
-          onNameConflict: 'fail',
-        });
+      add: (file, relativePath, destinationId, clientUploadId, sourceSha256) => {
+        const [result] = addFiles(
+          [{ file, relativePath, clientUploadId, ...(sourceSha256 ? { sourceSha256 } : {}) }],
+          destinationId,
+          { onNameConflict: 'skipSame' },
+        );
         if (result === undefined || result.status === 'duplicate') return { status: 'duplicate' };
         return result.status === 'queued'
           ? { status: 'queued', id: result.id }

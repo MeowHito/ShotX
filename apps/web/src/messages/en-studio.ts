@@ -890,7 +890,7 @@ export const enStudio: StudioMessages = {
         'Keep Snap open in a tab. You can move to other Snap pages, but closing the tab or the browser stops the sync.',
       noSleep: 'During the event, set the computer not to go to sleep.',
       noDuplicates:
-        'A photo with the same name as one already in the Snap folder isn’t uploaded again.',
+        'A photo already in the Snap folder isn’t uploaded again. A new photo whose name is already taken (the camera’s file numbers started over) is uploaded as #2, e.g. IMG_0001 #2.JPG.',
     },
   },
   designs: {

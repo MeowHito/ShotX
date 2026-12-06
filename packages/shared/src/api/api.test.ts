@@ -154,6 +154,13 @@ describe('upload schemas', () => {
     ).toEqual({ ...init, folderId, relativePath: ['Event', 'Day 1'], onNameConflict: 'fail' });
   });
 
+  it('takes skipSame with the source file hash (ADR 0034)', () => {
+    const sourceSha256 = 'a'.repeat(64);
+    expect(
+      uploadInitBodySchema.parse({ ...init, onNameConflict: 'skipSame', sourceSha256 }),
+    ).toEqual({ ...init, onNameConflict: 'skipSame', sourceSha256 });
+  });
+
   it.each([
     ['a zero size', { size: 0 }],
     ['a fractional size', { size: 1.5 }],
@@ -161,6 +168,8 @@ describe('upload schemas', () => {
     ['folderId root', { folderId: 'root' }],
     ['a name with a slash', { name: 'a/b.jpg' }],
     ['an absolute relative path', { relativePath: '/Event' }],
+    ['an uppercase source hash', { sourceSha256: 'A'.repeat(64) }],
+    ['a short source hash', { sourceSha256: 'a'.repeat(63) }],
   ])('rejects %s', (_label, change) => {
     expect(uploadInitBodySchema.safeParse({ ...init, ...change }).success).toBe(false);
   });

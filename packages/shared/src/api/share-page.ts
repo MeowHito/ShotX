@@ -206,8 +206,8 @@ export type ShareMetaResponse = z.output<typeof shareMetaResponseSchema>;
 // --- GET /s/:token/items ------------------------------------------------------------------------
 
 /**
- * One page of the share's items: ready, live files in scope, ordered by
- * (coalesce(taken_at, created_at), id) ascending. In face_only mode only files in the viewer's
+ * One page of the share's items: ready, live files in scope, newest upload first by
+ * (created_at, id) descending (not the camera's taken_at, whose clock may be wrong). In face_only mode only files in the viewer's
  * face-search result (an empty page without one). `limit` defaults to SHARE_PAGE_SIZE (~100).
  */
 export const shareItemsQuerySchema = z.object({
@@ -218,7 +218,7 @@ export type ShareItemsQuery = z.input<typeof shareItemsQuerySchema>;
 
 /**
  * Cursor of `GET /s/:token/items` (opaque to clients). `key` is the last item's
- * `coalesce(taken_at, created_at)` as PostgreSQL timestamptz text (full microseconds; a JavaScript
+ * `created_at` as PostgreSQL timestamptz text (full microseconds; a JavaScript
  * Date would truncate it and break the keyset). A cursor of another share or a malformed one is
  * VALIDATION_FAILED.
  */

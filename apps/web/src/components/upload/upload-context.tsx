@@ -4,7 +4,7 @@ import {
   type DriveFile,
   ErrorCode,
   folderRefFromId,
-  type UploadNameConflictMode,
+  type UploadInitNameConflictMode,
 } from '@shotx/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -50,8 +50,8 @@ export type AddFileResult =
   | { status: 'duplicate' };
 
 export interface AddFilesOptions {
-  /** `fail`: an existing name in the folder is NAME_TAKEN, not a renamed copy (folder sync). */
-  onNameConflict?: UploadNameConflictMode;
+  /** Folder sync `skipSame` (ADR 0034): NAME_TAKEN only for a photo the folder already has. */
+  onNameConflict?: UploadInitNameConflictMode;
 }
 
 /** How a queued upload ended: stored, or failed with the error behind it. */
@@ -182,7 +182,7 @@ export function UploadProvider({
     (files: PickedFile[], folderId: string | null, options?: AddFilesOptions) => {
       const rejectedNow: UploadEntry[] = [];
       const results: AddFileResult[] = [];
-      for (const { file, relativePath, clientUploadId } of files) {
+      for (const { file, relativePath, clientUploadId, sourceSha256 } of files) {
         const check = precheckFile(file, config.maxBytes, relativePath);
         if (!check.ok) {
           rejectedNow.push({
@@ -206,6 +206,7 @@ export function UploadProvider({
               mime: check.mime,
               ...(options?.onNameConflict ? { onNameConflict: options.onNameConflict } : {}),
               ...(clientUploadId ? { clientUploadId } : {}),
+              ...(sourceSha256 ? { sourceSha256 } : {}),
             },
           });
           results.push({ status: 'queued', id });

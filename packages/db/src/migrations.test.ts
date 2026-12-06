@@ -390,6 +390,14 @@ describe('migrations', () => {
     expect(sql).not.toMatch(/DROP|ALTER COLUMN|RENAME/);
   });
 
+  it('0024 is file_source_sha256: a nullable hex files.source_sha256 (ADR 0034)', () => {
+    expect(journal.entries[24]?.tag).toBe('0024_file_source_sha256');
+    const sql = sqlOf('0024_file_source_sha256');
+    expect(sql).toContain('ALTER TABLE "files" ADD COLUMN "source_sha256" text;');
+    expect(sql).toContain('CONSTRAINT "files_source_sha256_hex"');
+    expect(sql).not.toMatch(/DROP|ALTER COLUMN|RENAME|NOT NULL/);
+  });
+
   it('never edits a committed migration: each snapshot chains to the previous one', () => {
     const snapshots = journal.entries.map(
       (e) =>

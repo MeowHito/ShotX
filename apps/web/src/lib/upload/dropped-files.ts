@@ -12,6 +12,11 @@ export interface PickedFile {
    * key it saved, so an upload cut off by a reload is resumed rather than started again.
    */
   clientUploadId?: string;
+  /**
+   * ADR 0034: lowercase hex SHA-256 of the photographer's own file (before a watermark), sent as
+   * `sourceSha256` of upload init. Folder sync only.
+   */
+  sourceSha256?: string;
 }
 
 /** The folder part of a `webkitRelativePath` (folder picker): `a/b/c.jpg` → `a/b`. */

@@ -5,7 +5,7 @@ import {
   multipartPlan,
   UPLOAD_ROUTES,
   UPLOAD_SIGN_PARTS_MAX,
-  type UploadNameConflictMode,
+  type UploadInitNameConflictMode,
 } from '@shotx/shared';
 import AwsS3, { type uploadPartBytes as UploadPartBytesFn } from '@uppy/aws-s3';
 import Uppy, { type UppyFile } from '@uppy/core';
@@ -42,10 +42,13 @@ export interface DriveUploadMeta extends Record<string, unknown> {
    */
   clientUploadId?: string;
   /**
-   * `fail`: a file with the same name already in the folder answers NAME_TAKEN instead of being
-   * stored as `name (2).ext` (folder sync, ADR 0014: the name already being there means synced).
+   * Default `rename`: a taken name is stored as `name #2.ext`. Folder sync sends `skipSame` (ADR
+   * 0034): NAME_TAKEN when the folder already has this photo (same `sourceSha256`), `name #2.ext`
+   * when the camera reused the name for a new one.
    */
-  onNameConflict?: UploadNameConflictMode;
+  onNameConflict?: UploadInitNameConflictMode;
+  /** ADR 0034: SHA-256 of the photographer's own file, for `skipSame`. */
+  sourceSha256?: string;
 }
 
 export type DriveUploadBody = Record<string, never>;
@@ -188,6 +191,7 @@ export function createDriveUploader(options: DriveUploaderOptions): DriveUploade
               folderId: file.meta.folderId,
               ...(file.meta.drivePath ? { relativePath: file.meta.drivePath } : {}),
               ...(file.meta.onNameConflict ? { onNameConflict: file.meta.onNameConflict } : {}),
+              ...(file.meta.sourceSha256 ? { sourceSha256: file.meta.sourceSha256 } : {}),
               clientUploadId,
             },
           });

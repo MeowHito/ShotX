@@ -22,8 +22,16 @@ import { driveFileSchema, driveFolderSchema } from './drive';
 
 export const partNumberSchema = z.number().int().min(1).max(S3_MULTIPART_MAX_PARTS);
 
+/** Name-conflict modes of a copy (`POST /drive/files/:id/copy`). */
 export const UPLOAD_NAME_CONFLICT_MODES = ['rename', 'fail'] as const;
 export type UploadNameConflictMode = (typeof UPLOAD_NAME_CONFLICT_MODES)[number];
+
+/** Name-conflict modes of `POST /uploads/init`: the copy's plus `skipSame` (ADR 0034). */
+export const UPLOAD_INIT_NAME_CONFLICT_MODES = [...UPLOAD_NAME_CONFLICT_MODES, 'skipSame'] as const;
+export type UploadInitNameConflictMode = (typeof UPLOAD_INIT_NAME_CONFLICT_MODES)[number];
+
+/** Lowercase hex SHA-256. */
+export const sha256HexSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 export const uploadInitBodySchema = z.object({
   /** File name as the user had it; becomes the display name (`files.name`). */
@@ -46,9 +54,18 @@ export const uploadInitBodySchema = z.object({
   relativePath: relativePathSchema.optional(),
   /**
    * When a live file in the target folder already has the name: `rename` (default) stores it as
-   * `name (2).ext`, … and returns the final name; `fail` answers NAME_TAKEN.
+   * `name #2.ext`, `name #3.ext`, … and returns the final name; `fail` answers NAME_TAKEN.
+   * `skipSame` (folder sync, ADR 0034) answers NAME_TAKEN only when the folder already has this
+   * photo: a live file there with the same `sourceSha256`, or, for files stored without one, the
+   * file with this very name and the same size. Any other conflict is a new photo whose camera
+   * reused the name, renamed as with `rename`.
    */
-  onNameConflict: z.enum(UPLOAD_NAME_CONFLICT_MODES).default('rename'),
+  onNameConflict: z.enum(UPLOAD_INIT_NAME_CONFLICT_MODES).default('rename'),
+  /**
+   * ADR 0034: lowercase hex SHA-256 of the photographer's own file before the browser changed it
+   * (folder sync's watermark), stored as `files.source_sha256` for `skipSame`. Optional.
+   */
+  sourceSha256: sha256HexSchema.optional(),
   /**
    * Idempotency: a random UUID the client generates once per file it wants to upload and sends
    * again on every retry of this init (lost response, reconnect). Unique per photographer
