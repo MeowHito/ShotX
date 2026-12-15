@@ -329,6 +329,7 @@ export const th = {
     clearFilters: 'ล้างตัวกรอง',
     tableLabel: 'รายชื่อผู้ใช้',
     columns: {
+      user: 'ผู้ใช้',
       email: 'อีเมล',
       name: 'ชื่อ',
       role: 'บทบาท',
@@ -351,6 +352,7 @@ export const th = {
     locked: 'ถูกล็อกชั่วคราว',
     selfSignup: 'สมัครเอง',
     package: {
+      daysLeft: 'เหลือ {days, number} วัน',
       unlimited: 'ไม่จำกัด',
       expired: 'หมดอายุ',
       until: 'ถึง {date}',

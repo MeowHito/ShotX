@@ -156,6 +156,7 @@ export const en: TranslatedMessages = {
     clearFilters: 'Clear filters',
     tableLabel: 'Users',
     columns: {
+      user: 'User',
       email: 'Email',
       name: 'Name',
       role: 'Role',
@@ -178,6 +179,7 @@ export const en: TranslatedMessages = {
     locked: 'Temporarily locked',
     selfSignup: 'Self sign-up',
     package: {
+      daysLeft: '{days, plural, one {# day left} other {# days left}}',
       unlimited: 'Unlimited',
       expired: 'Expired',
       until: 'Until {date}',

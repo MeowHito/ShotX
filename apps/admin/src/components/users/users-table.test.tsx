@@ -55,14 +55,13 @@ describe('UsersTable', () => {
     );
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
     expect(headers).toEqual([
-      'อีเมล',
-      'ชื่อ',
+      'ผู้ใช้',
+      'แพ็กเกจ',
       'บทบาท',
       'สถานะ',
       'พื้นที่ที่ใช้',
-      'เข้าสู่ระบบล่าสุด',
       'จำนวนรูป',
-      'แพ็กเกจ',
+      'เข้าสู่ระบบล่าสุด',
       'ยอดชำระ',
       'จัดการ',
     ]);

@@ -150,6 +150,7 @@ export const zh: TranslatedMessages = {
     clearFilters: '清除筛选',
     tableLabel: '用户列表',
     columns: {
+      user: '用户',
       email: '邮箱',
       name: '姓名',
       role: '角色',
@@ -172,6 +173,7 @@ export const zh: TranslatedMessages = {
     locked: '暂时锁定',
     selfSignup: '自行注册',
     package: {
+      daysLeft: '剩余 {days, number} 天',
       unlimited: '不限',
       expired: '已过期',
       until: '至 {date}',

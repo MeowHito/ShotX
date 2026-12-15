@@ -71,6 +71,71 @@ export function Badge({
   );
 }
 
+/** The avatar letter: the name's first letter, else the email's. */
+function initialOf(user: AdminUser): string {
+  return Array.from((user.name ?? user.email ?? '?').trim())[0] ?? '?';
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The package, made to stand out (owner 2026-12-15): its name in a coloured pill (green while it
+ * runs, red once it has run out), days left, the expiry, and a bar of photos used.
+ */
+function PackageCell({
+  state,
+  now,
+}: {
+  state: NonNullable<ReturnType<typeof packageStateOf>>;
+  now: number;
+}) {
+  const t = useTranslations('users');
+  const format = useFormat();
+  const { pkg, expired } = state;
+  const daysLeft = Math.max(0, Math.ceil((Date.parse(pkg.expiresAt) - now) / DAY_MS));
+  const share = pkg.photoLimit > 0 ? Math.min(1, pkg.photosUsed / pkg.photoLimit) : 0;
+  return (
+    <div
+      className={cn(
+        'w-56 rounded-lg border-l-4 px-3 py-2',
+        expired ? 'border-destructive bg-destructive/5' : 'border-emerald-500 bg-emerald-500/5',
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span
+          className={cn(
+            'rounded-full px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap',
+            expired ? 'bg-destructive/10 text-destructive' : 'bg-emerald-600 text-white',
+          )}
+        >
+          {pkg.name}
+        </span>
+        {expired ? (
+          <Badge tone="danger">{t('package.expired')}</Badge>
+        ) : (
+          <span className="text-xs font-medium whitespace-nowrap">
+            {t('package.daysLeft', { days: daysLeft })}
+          </span>
+        )}
+      </div>
+      <div className="mt-1 text-xs whitespace-nowrap text-muted-foreground">
+        {expired
+          ? t('package.expiredOn', { date: format.dateTime(pkg.expiresAt) })
+          : t('package.until', { date: format.dateTime(pkg.expiresAt) })}
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div
+          className={cn('h-full rounded-full', share >= 0.9 ? 'bg-destructive' : 'bg-primary')}
+          style={{ width: `${share * 100}%` }}
+        />
+      </div>
+      <div className="mt-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+        {t('package.photos', { used: pkg.photosUsed, limit: pkg.photoLimit })}
+      </div>
+    </div>
+  );
+}
+
 /** The users list: one row per account with its actions menu. */
 export function UsersTable({
   users,
@@ -103,12 +168,12 @@ export function UsersTable({
       <table className="w-full min-w-[70rem] text-left text-sm">
         <caption className="sr-only">{t('tableLabel')}</caption>
         <thead className="border-b bg-sidebar text-xs text-muted-foreground">
-          <tr>
+          <tr className="[&>th]:whitespace-nowrap">
             <th scope="col" className="px-4 py-3 font-medium">
-              {t('columns.email')}
+              {t('columns.user')}
             </th>
             <th scope="col" className="px-4 py-3 font-medium">
-              {t('columns.name')}
+              {t('columns.package')}
             </th>
             <th scope="col" className="px-4 py-3 font-medium">
               {t('columns.role')}
@@ -119,14 +184,11 @@ export function UsersTable({
             <th scope="col" className="px-4 py-3 text-right font-medium">
               {t('columns.storage')}
             </th>
-            <th scope="col" className="px-4 py-3 font-medium">
-              {t('columns.lastSignIn')}
-            </th>
             <th scope="col" className="px-4 py-3 text-right font-medium">
               {t('columns.photos')}
             </th>
             <th scope="col" className="px-4 py-3 font-medium">
-              {t('columns.package')}
+              {t('columns.lastSignIn')}
             </th>
             <th scope="col" className="px-4 py-3 text-right font-medium">
               {t('columns.paid')}
@@ -146,18 +208,42 @@ export function UsersTable({
             return (
               <tr key={user.id} className={cn(user.status === 'disabled' && 'bg-muted/40')}>
                 <td className="px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Link
-                      href={userDetailHref(user.id)}
-                      className="font-medium break-all text-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      aria-hidden
+                      className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground uppercase"
                     >
-                      {user.email ?? t('noEmail')}
-                    </Link>
-                    {self ? <Badge tone="primary">{t('you')}</Badge> : null}
+                      {initialOf(user)}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        {user.name !== null ? (
+                          <span className="truncate font-medium">{user.name}</span>
+                        ) : (
+                          <span className="truncate text-muted-foreground">{t('noName')}</span>
+                        )}
+                        {self ? <Badge tone="primary">{t('you')}</Badge> : null}
+                      </div>
+                      <Link
+                        href={userDetailHref(user.id)}
+                        title={user.email ?? undefined}
+                        className="block max-w-[17rem] truncate text-xs whitespace-nowrap text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        {user.email ?? t('noEmail')}
+                      </Link>
+                    </div>
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  {user.name ?? <span className="text-muted-foreground">{t('noName')}</span>}
+                  {user.role !== 'photographer' ? (
+                    tc('none')
+                  ) : packageState === null ? (
+                    <span className="inline-flex items-center rounded-full border px-3 py-1 text-sm font-medium whitespace-nowrap text-muted-foreground">
+                      {t('package.unlimited')}
+                    </span>
+                  ) : (
+                    <PackageCell state={packageState} now={now} />
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1.5">
@@ -184,47 +270,16 @@ export function UsersTable({
                   </div>
                 </td>
                 <td
-                  className="px-4 py-3 text-right tabular-nums"
+                  className="px-4 py-3 text-right whitespace-nowrap tabular-nums"
                   title={user.usedBytes !== null ? format.bytes(user.usedBytes) : undefined}
                 >
                   {user.usedBytes !== null ? format.gigabytes(user.usedBytes) : tc('none')}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
-                  {user.lastSignInAt !== null ? format.dateTime(user.lastSignInAt) : t('never')}
-                </td>
                 <td className="px-4 py-3 text-right tabular-nums">
                   {user.photoCount !== null ? format.count(user.photoCount) : tc('none')}
                 </td>
-                <td className="px-4 py-3">
-                  {user.role !== 'photographer' ? (
-                    tc('none')
-                  ) : packageState === null ? (
-                    <span className="text-muted-foreground">{t('package.unlimited')}</span>
-                  ) : (
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-medium">{packageState.pkg.name}</span>
-                        {packageState.expired ? (
-                          <Badge tone="danger">{t('package.expired')}</Badge>
-                        ) : null}
-                      </div>
-                      <div className="text-xs whitespace-nowrap text-muted-foreground">
-                        {packageState.expired
-                          ? t('package.expiredOn', {
-                              date: format.dateTime(packageState.pkg.expiresAt),
-                            })
-                          : t('package.until', {
-                              date: format.dateTime(packageState.pkg.expiresAt),
-                            })}
-                      </div>
-                      <div className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                        {t('package.photos', {
-                          used: packageState.pkg.photosUsed,
-                          limit: packageState.pkg.photoLimit,
-                        })}
-                      </div>
-                    </div>
-                  )}
+                <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                  {user.lastSignInAt !== null ? format.dateTime(user.lastSignInAt) : t('never')}
                 </td>
                 <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                   {paidCell(user)}
