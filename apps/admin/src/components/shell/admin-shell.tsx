@@ -144,7 +144,7 @@ export function AdminShell({
           <div className="md:hidden">{logo}</div>
           <LanguageMenu className="ml-auto" />
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3 pt-4 pb-24 sm:px-6 sm:pt-8">
+        <main className="mx-auto w-full max-w-[100rem] flex-1 px-3 pt-4 pb-24 sm:px-6 sm:pt-8 2xl:px-10">
           {children}
         </main>
       </div>
