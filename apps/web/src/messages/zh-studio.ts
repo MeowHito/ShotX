@@ -1360,6 +1360,7 @@ export const zhStudio: StudioMessages = {
     title: '将 {count, number} 项移动到',
     here: '移到这里',
     noSubfolders: '没有子活动',
+    noEvents: '还没有活动，请先创建活动。',
     openFolder: '打开活动 {name}',
     beingMoved: '正在移动此项',
     partialFailure: '{count, number} 项移动失败：{reason}',

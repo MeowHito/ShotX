@@ -175,6 +175,7 @@ function SetupForm() {
         open={picking}
         onOpenChange={setPicking}
         items={[]}
+        flat
         title={t('setup.destinationTitle')}
         confirmLabel={t('setup.destinationConfirm')}
         onMove={(folderId, name) => {

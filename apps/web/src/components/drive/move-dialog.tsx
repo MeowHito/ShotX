@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@shotx/ui';
-import { ChevronRightIcon, FolderIcon } from 'lucide-react';
+import { CheckIcon, ChevronRightIcon, FolderIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { useFolderChildren } from '@/lib/drive/queries';
@@ -26,13 +26,107 @@ export interface MoveDialogProps {
   /** Replace the move wording (the dialog also picks folder sync's destination). */
   title?: string;
   confirmLabel?: string;
+  /**
+   * Pick one event from a flat list (folder sync's destination, owner 2026-12-15): a click selects
+   * it, a double click or the confirm button uses it. Events have no sub-events to open.
+   */
+  flat?: boolean;
 }
 
 export function MoveDialog(props: MoveDialogProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      {props.open ? <FolderPicker {...props} /> : null}
+      {props.open ? (
+        props.flat === true ? (
+          <EventPicker {...props} />
+        ) : (
+          <FolderPicker {...props} />
+        )
+      ) : null}
     </Dialog>
+  );
+}
+
+/** The events (root folders) as one list to choose from. */
+function EventPicker({ onOpenChange, onMove, title, confirmLabel }: MoveDialogProps) {
+  const t = useTranslations();
+  const describe = useErrorMessage();
+  const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const listing = useFolderChildren(folderRefFromId(null));
+
+  // Folders come before files, so keep loading pages only while they are all folders.
+  const folders = listing.items.filter((i) => i.kind === 'folder');
+  const onlyFolders = folders.length === listing.items.length;
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = listing;
+  useEffect(() => {
+    if (onlyFolders && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [onlyFolders, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  async function use(target: { id: string; name: string }) {
+    setBusy(true);
+    setError(null);
+    try {
+      await onMove(target.id, target.name);
+      onOpenChange(false);
+    } catch (err) {
+      setError(describe(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <DialogContent closeLabel={t('common.close')} aria-describedby={undefined}>
+      <DialogHeader>
+        <DialogTitle>{title ?? t('move.title', { count: 0 })}</DialogTitle>
+      </DialogHeader>
+      <ul
+        className="max-h-80 min-h-24 overflow-y-auto rounded-md border"
+        aria-label={t('drive.root')}
+      >
+        {listing.isPending ? (
+          <li className="p-3 text-sm text-muted-foreground">{t('common.loading')}</li>
+        ) : folders.length === 0 ? (
+          <li className="p-3 text-sm text-muted-foreground">{t('move.noEvents')}</li>
+        ) : (
+          folders.map((folder) => {
+            const isSelected = selected?.id === folder.id;
+            return (
+              <li key={folder.id}>
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelected({ id: folder.id, name: folder.name })}
+                  onDoubleClick={() => void use({ id: folder.id, name: folder.name })}
+                  className={`flex w-full items-center gap-3 px-3 py-3 text-left text-sm hover:bg-accent ${
+                    isSelected ? 'bg-primary/10 font-medium text-primary' : ''
+                  }`}
+                >
+                  <FolderIcon className="size-5 shrink-0 text-amber-500" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{folder.name}</span>
+                  {isSelected ? <CheckIcon className="size-4 shrink-0" aria-hidden /> : null}
+                </button>
+              </li>
+            );
+          })
+        )}
+      </ul>
+      {error !== null ? <Alert variant="destructive">{error}</Alert> : null}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          {t('common.cancel')}
+        </Button>
+        <Button
+          type="button"
+          disabled={busy || selected === null}
+          onClick={() => selected !== null && void use(selected)}
+        >
+          {confirmLabel ?? t('move.here')}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   );
 }
 

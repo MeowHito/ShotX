@@ -1431,6 +1431,7 @@ export const enStudio: StudioMessages = {
     title: '{count, plural, one {Move # item to} other {Move # items to}}',
     here: 'Move here',
     noSubfolders: 'No sub-events',
+    noEvents: 'No events yet. Create an event first.',
     openFolder: 'Open event {name}',
     beingMoved: 'Being moved',
     partialFailure:

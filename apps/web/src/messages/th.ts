@@ -2129,6 +2129,7 @@ export const th = {
     title: 'ย้าย {count, number} รายการไปที่',
     here: 'ย้ายมาที่นี่',
     noSubfolders: 'ไม่มีอีเวนต์ย่อย',
+    noEvents: 'ยังไม่มีอีเวนต์ สร้างอีเวนต์ก่อนแล้วค่อยเลือก',
     openFolder: 'เปิดอีเวนต์ {name}',
     beingMoved: 'กำลังย้ายรายการนี้',
     partialFailure: 'ย้ายไม่สำเร็จ {count, number} รายการ: {reason}',
