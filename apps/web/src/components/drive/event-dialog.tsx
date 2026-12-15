@@ -39,10 +39,10 @@ export function eventLink(shares: readonly OwnerShare[]): OwnerShare | null {
 }
 
 /**
- * The event editor (ADR 0016), a full-screen page (owner 2026-12-15) that lays out in columns as
- * the screen widens: the event's name and 2:3 cover (uploaded or one of its photos, ADR 0028) on
- * the left; its link on the right: publish / unpublish (the same link either way), the link
- * settings, the page design (changed in place, ADR 0019) and the event screen. An event without a
+ * The event editor (ADR 0016), a full-screen page (owner 2026-12-15) read top to bottom in one
+ * column: the event's name and 2:3 cover (uploaded or one of its photos, ADR 0028), its link with
+ * publish / unpublish (the same link either way), the link settings, the page design (changed in
+ * place, ADR 0019) and the event screen. An event without a
  * link gets one made with the default settings as soon as the editor opens (no "create link"
  * button); a new event already has it (NewMenu).
  */
@@ -66,21 +66,21 @@ export function EventDialog({
           className="inset-0 max-h-none grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none bg-sidebar p-0 pb-0 sm:inset-0 sm:top-0 sm:left-0 sm:max-w-none sm:translate-x-0 sm:translate-y-0 sm:rounded-none sm:pb-0"
         >
           <DialogHeader className="border-b bg-background px-4 py-3.5 pr-14 sm:px-8">
-            <div className="mx-auto flex w-full max-w-7xl min-w-0 items-baseline gap-3">
+            <div className="mx-auto flex w-full max-w-3xl min-w-0 items-baseline gap-3">
               <DialogTitle className="shrink-0">{t('event.dialog.title')}</DialogTitle>
               <span className="truncate text-sm text-muted-foreground">{folder.name}</span>
             </div>
           </DialogHeader>
           <div className="overflow-y-auto">
-            <div className="mx-auto grid w-full max-w-7xl items-start gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:gap-6 sm:p-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-              <div className="grid gap-4 sm:gap-6">
-                <Panel>
+            <div className="mx-auto grid w-full max-w-3xl gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:gap-6 sm:p-8">
+              <Panel>
+                <div className="grid gap-6">
                   <DetailsSection key={folder.id} folder={folder} />
-                </Panel>
-                <Panel>
-                  <EventCoverSection folder={folder} />
-                </Panel>
-              </div>
+                  <div className="border-t pt-6">
+                    <EventCoverSection folder={folder} />
+                  </div>
+                </div>
+              </Panel>
               <LinkSection folder={folder} onPublishedChange={onPublishedChange} />
             </div>
           </div>
@@ -289,7 +289,7 @@ function LinkSection({
         </section>
       </Panel>
       {link !== null ? (
-        <div className="grid items-start gap-4 sm:gap-6 xl:grid-cols-2">
+        <>
           <Panel>
             <section className="grid gap-4">
               <h3 className="text-sm font-semibold">{te('dialog.settings')}</h3>
@@ -308,21 +308,19 @@ function LinkSection({
               />
             </section>
           </Panel>
-          <div className="grid gap-4 sm:gap-6">
-            <Panel>
-              <section className="grid gap-3">
-                <h3 className="text-sm font-semibold">{te('dialog.design')}</h3>
-                <LinkDesignPicker share={link} />
-              </section>
-            </Panel>
-            <Panel>
-              <section className="grid gap-3">
-                <h3 className="text-sm font-semibold">{te('dialog.display')}</h3>
-                <LinkDisplayPicker share={link} />
-              </section>
-            </Panel>
-          </div>
-        </div>
+          <Panel>
+            <section className="grid gap-3">
+              <h3 className="text-sm font-semibold">{te('dialog.design')}</h3>
+              <LinkDesignPicker share={link} />
+            </section>
+          </Panel>
+          <Panel>
+            <section className="grid gap-3">
+              <h3 className="text-sm font-semibold">{te('dialog.display')}</h3>
+              <LinkDisplayPicker share={link} />
+            </section>
+          </Panel>
+        </>
       ) : null}
       {savedPopup !== null ? (
         <SavedToast
