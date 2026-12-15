@@ -33,12 +33,13 @@ const ICONS: Record<FeatureId, ReactNode> = {
   ),
 };
 
-/** In the mockup's order; the first (face search) is the highlighted navy card. */
+/** In the mockup's order; the first (face search) keeps the navy highlight on its icon. */
 const FEATURES: FeatureId[] = ['face', 'upload', 'watermark', 'qr', 'stats', 'download', 'gallery'];
 
 /**
- * "Every package has every feature" (ADR 0026 home page): seven cards, four per row on wide
- * screens and two on tablets and phones, as in the owner's mockup.
+ * "Every package has every feature" (ADR 0026 home page): the seven features in one row, as one
+ * white strip split by hairlines (owner, 2026-12-15; was four cards per row). Wide screens fit
+ * all seven; narrower screens keep the single row and scroll it sideways, snapping per feature.
  */
 export function FeatureGrid() {
   const t = useTranslations('home');
@@ -53,21 +54,20 @@ export function FeatureGrid() {
         </h2>
         <p className="text-[#667888]">{t('featuresLead')}</p>
       </div>
-      <ul className="grid grid-cols-2 gap-2.5 min-[551px]:gap-3.5 min-[1001px]:grid-cols-4">
+      <ul className="flex snap-x snap-mandatory overflow-x-auto rounded-2xl border border-[#dce6ee] bg-white shadow-[0_6px_22px_#123c5e0a] [scrollbar-width:none] min-[1001px]:grid min-[1001px]:grid-cols-7 min-[1001px]:overflow-visible [&::-webkit-scrollbar]:hidden">
         {FEATURES.map((id, i) => {
           const primary = i === 0;
           return (
             <li
               key={id}
-              className={cn(
-                'min-h-[160px] rounded-2xl border p-[15px] shadow-[0_6px_22px_#123c5e0a] min-[551px]:min-h-[166px] min-[551px]:p-[21px]',
-                primary ? 'border-[#092e50] bg-[#092e50]' : 'border-[#dce6ee] bg-white',
-              )}
+              className="flex w-[148px] shrink-0 snap-start flex-col items-center border-l border-[#e8eef3] px-3 py-6 text-center first:border-l-0 min-[551px]:w-[164px] min-[1001px]:w-auto min-[1001px]:px-3.5"
             >
               <div
                 className={cn(
-                  'mb-[13px] grid size-[42px] place-items-center rounded-xl',
-                  primary ? 'bg-[#1c507b] text-[#9dd0ff]' : 'bg-[#e8f3ff] text-[#0875e9]',
+                  'mb-3 grid size-11 place-items-center rounded-xl',
+                  primary
+                    ? 'bg-[#092e50] text-[#9dd0ff] shadow-[0_6px_16px_#092e5033]'
+                    : 'bg-[#e8f3ff] text-[#0875e9]',
                 )}
               >
                 <svg
@@ -78,20 +78,10 @@ export function FeatureGrid() {
                   {ICONS[id]}
                 </svg>
               </div>
-              <h3
-                className={cn(
-                  'mb-[5px] text-sm leading-[1.4] font-bold min-[551px]:text-base',
-                  primary ? 'text-white' : 'text-[#092e50]',
-                )}
-              >
+              <h3 className="mb-1 text-sm leading-[1.4] font-bold text-[#092e50] min-[1001px]:text-[15px]">
                 {t(`features.${id}.title`)}
               </h3>
-              <p
-                className={cn(
-                  'text-xs leading-[1.55] min-[551px]:text-[13px]',
-                  primary ? 'text-[#c5d8e9]' : 'text-[#667888]',
-                )}
-              >
+              <p className="text-xs leading-[1.55] text-[#667888] min-[1001px]:text-[12.5px]">
                 {t(`features.${id}.body`)}
               </p>
             </li>
