@@ -8,6 +8,7 @@ import {
   packageDaysLeft,
   packageExpired,
   packageUploadsBlockedBy,
+  packageWarnings,
   photosRemaining,
   type PhotographerPackageState,
 } from './packages';
@@ -219,5 +220,42 @@ describe('maskEmail', () => {
     expect(maskEmail('no-at-sign')).toBe('***');
     expect(maskEmail('@example.com')).toBe('***');
     expect(maskEmail('alice@')).toBe('***');
+  });
+});
+
+describe('packageWarnings (owner, 2026-12-15)', () => {
+  const row = (expiresInMs: number, photoLimit: number, photosUsed: number) => ({
+    expiresAt: at(expiresInMs),
+    photoLimit,
+    photosUsed,
+  });
+
+  it('warns about days in the last 24 hours only', () => {
+    expect(packageWarnings(row(DAY + 1, 1000, 0), now).daysLow).toBe(false);
+    expect(packageWarnings(row(DAY, 1000, 0), now).daysLow).toBe(true);
+    expect(packageWarnings(row(60_000, 1000, 0), now).daysLow).toBe(true);
+  });
+
+  it('warns about photos at 100 left, and says when none are left', () => {
+    expect(packageWarnings(row(5 * DAY, 1000, 899), now)).toEqual({
+      daysLow: false,
+      photosLow: false,
+      photosFull: false,
+    });
+    expect(packageWarnings(row(5 * DAY, 1000, 900), now).photosLow).toBe(true);
+    expect(packageWarnings(row(5 * DAY, 1000, 999), now).photosLow).toBe(true);
+    expect(packageWarnings(row(5 * DAY, 1000, 1000), now)).toEqual({
+      daysLow: false,
+      photosLow: false,
+      photosFull: true,
+    });
+  });
+
+  it('says nothing once expired (the expired notice covers it)', () => {
+    expect(packageWarnings(row(0, 1000, 1000), now)).toEqual({
+      daysLow: false,
+      photosLow: false,
+      photosFull: false,
+    });
   });
 });

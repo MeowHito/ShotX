@@ -77,21 +77,26 @@ export function MyPackagePage({ now: fixedNow }: { now?: Date } = {}) {
   );
 }
 
+/** The add-on kinds a "running out" notice sells on their own. */
+export type AddOnKind = Extract<PackageKind, 'days' | 'photos'>;
+
 /**
  * The package and its offers by kind: the studio page, and the sidebar's upgrade popup (`dense`:
- * narrower card grid for the dialog).
+ * narrower card grid for the dialog). `only`: just that kind of add-on (no other sections).
  */
 export function PackageOffers({
   pkg,
   offers,
   now,
   onChoose,
+  only,
   dense = false,
 }: {
   pkg: MyPackage;
   offers: PackagesResponse;
   now: Date;
   onChoose: (pkg: PublicPackage) => void;
+  only?: AddOnKind;
   dense?: boolean;
 }) {
   const t = useTranslations('studio.myPackage');
@@ -100,31 +105,37 @@ export function PackageOffers({
   return (
     <>
       <CurrentPackage pkg={pkg} expired={expired} now={now} />
-      <OfferSection
-        title={t('daysTitle')}
-        intro={t('daysIntro')}
-        icon={<CalendarPlusIcon className="size-5" aria-hidden />}
-        items={of('days')}
-        dense={dense}
-        onChoose={onChoose}
-      />
-      <OfferSection
-        title={t('photosTitle')}
-        intro={t('photosIntro')}
-        icon={<ImagePlusIcon className="size-5" aria-hidden />}
-        items={of('photos')}
-        disabledNote={expired ? t('photosNeedDays') : null}
-        dense={dense}
-        onChoose={onChoose}
-      />
-      <OfferSection
-        title={t('plansTitle')}
-        intro={t('plansIntro')}
-        icon={<RefreshCwIcon className="size-5" aria-hidden />}
-        items={of('plan')}
-        dense={dense}
-        onChoose={onChoose}
-      />
+      {only !== 'photos' ? (
+        <OfferSection
+          title={t('daysTitle')}
+          intro={t('daysIntro')}
+          icon={<CalendarPlusIcon className="size-5" aria-hidden />}
+          items={of('days')}
+          dense={dense}
+          onChoose={onChoose}
+        />
+      ) : null}
+      {only !== 'days' ? (
+        <OfferSection
+          title={t('photosTitle')}
+          intro={t('photosIntro')}
+          icon={<ImagePlusIcon className="size-5" aria-hidden />}
+          items={of('photos')}
+          disabledNote={expired ? t('photosNeedDays') : null}
+          dense={dense}
+          onChoose={onChoose}
+        />
+      ) : null}
+      {only === undefined ? (
+        <OfferSection
+          title={t('plansTitle')}
+          intro={t('plansIntro')}
+          icon={<RefreshCwIcon className="size-5" aria-hidden />}
+          items={of('plan')}
+          dense={dense}
+          onChoose={onChoose}
+        />
+      ) : null}
     </>
   );
 }

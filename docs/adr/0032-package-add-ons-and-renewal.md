@@ -96,3 +96,18 @@ expired; the tablet rail's icon button) that opens a popup selling the same offe
 `/studio/package` (current package, more days, more photos, renewal). A card closes the popup and
 opens the buy dialog. The offers are fetched only when the popup opens. Like the card, the button
 shows only for accounts with a package.
+
+## Amendment (owner, 2026-12-15): warnings before the package runs out
+
+Every studio page shows a notice under the expired banner's place (`PackageWarningBanners`,
+rule `packageWarnings` in @shotx/shared):
+
+- Within the last 24 hours before `expires_at` (PACKAGE_EXPIRY_WARNING_MS): when it expires and
+  "ซื้อวันเพิ่ม", which opens the popup with only the day add-ons.
+- 100 photos or fewer left to upload (PACKAGE_PHOTOS_WARNING): how many, and "ซื้อภาพเพิ่ม",
+  which opens the popup with only the photo add-ons.
+- No photos left: a red notice with "ซื้อภาพเพิ่ม" that can't be hidden.
+
+The two "almost" notices have a ✕ that hides them for the browser session, until the expiry date
+or the photo limit changes. An expired package keeps its own banner and gets none of these. The
+clock moves every minute, so the day notice appears without a reload. In-app only: no email yet.

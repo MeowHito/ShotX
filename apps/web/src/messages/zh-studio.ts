@@ -478,6 +478,13 @@ export const zhStudio: StudioMessages = {
       renew: '续费',
       upgrade: '升级',
       expiredBanner: '套餐已过期，分享链接暂时关闭。请续费后继续使用。',
+      warnDays: '套餐将于 {date} 到期，之后分享链接会暂时关闭。购买更多天数以继续使用。',
+      warnPhotosLow: '还可上传 {count, number} 张照片。请在用完前购买更多照片。',
+      warnPhotosFull:
+        '已用完全部 {limit, number} 张照片。购买更多照片即可继续上传，分享链接仍可正常使用。',
+      buyDays: '购买天数',
+      buyPhotos: '购买照片',
+      dismiss: '隐藏此消息',
     },
     myPackage: {
       title: '我的套餐',

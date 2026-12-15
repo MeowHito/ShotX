@@ -194,3 +194,28 @@ export function maskEmail(email: string): string {
   if (at <= 0 || at === trimmed.length - 1) return '***';
   return `${Array.from(trimmed)[0] ?? ''}***@${trimmed.slice(at + 1)}`;
 }
+
+/** The studio warns this long before a package expires (owner, 2026-12-15: "one day before"). */
+export const PACKAGE_EXPIRY_WARNING_MS = MS_PER_DAY;
+
+/** The studio warns once this many photos or fewer are left to upload (owner, 2026-12-15). */
+export const PACKAGE_PHOTOS_WARNING = 100;
+
+/**
+ * What the studio should warn about before a package runs out, so the photographer can buy more
+ * days or photos in time: `daysLow` within PACKAGE_EXPIRY_WARNING_MS of `expires_at` (not yet
+ * expired), `photosFull` with nothing left to upload, `photosLow` with 1..PACKAGE_PHOTOS_WARNING
+ * left. An expired package has its own notice, so it gets none of these.
+ */
+export function packageWarnings(
+  row: Pick<PhotographerPackageState, 'expiresAt' | 'photoLimit' | 'photosUsed'>,
+  now: Date,
+): { daysLow: boolean; photosLow: boolean; photosFull: boolean } {
+  if (packageExpired(row, now)) return { daysLow: false, photosLow: false, photosFull: false };
+  const left = photosRemaining(row);
+  return {
+    daysLow: row.expiresAt.getTime() - now.getTime() <= PACKAGE_EXPIRY_WARNING_MS,
+    photosLow: left > 0 && left <= PACKAGE_PHOTOS_WARNING,
+    photosFull: left === 0,
+  };
+}

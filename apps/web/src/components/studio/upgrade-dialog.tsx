@@ -1,6 +1,7 @@
 'use client';
 
 import { type MyPackage, type PublicPackage, STUDIO_PACKAGE_PATH } from '@shotx/shared';
+import type { AddOnKind } from './my-package-page';
 import {
   Alert,
   Button,
@@ -41,7 +42,6 @@ export function UpgradeButton({
 }) {
   const tp = useTranslations('studio.package');
   const [open, setOpen] = useState(false);
-  const [chosen, setChosen] = useState<PublicPackage | null>(null);
   const text = expired ? tp('renew') : tp('upgrade');
   return (
     <>
@@ -71,13 +71,39 @@ export function UpgradeButton({
           {text}
         </Button>
       )}
+      <UpgradeFlow open={open} onOpenChange={setOpen} pkg={pkg} now={now} />
+    </>
+  );
+}
+
+/**
+ * The upgrade popup and, once a card is chosen, its buy dialog. `only`: just the current package
+ * and one kind of add-on (the studio's "running out" notices: buy days, buy photos).
+ */
+export function UpgradeFlow({
+  open,
+  onOpenChange,
+  pkg,
+  now,
+  only,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  pkg: MyPackage;
+  now: Date;
+  only?: AddOnKind;
+}) {
+  const [chosen, setChosen] = useState<PublicPackage | null>(null);
+  return (
+    <>
       <UpgradeDialog
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={onOpenChange}
         pkg={pkg}
         now={now}
+        only={only}
         onChoose={(choice) => {
-          setOpen(false);
+          onOpenChange(false);
           setChosen(choice);
         }}
       />
@@ -91,12 +117,14 @@ function UpgradeDialog({
   onOpenChange,
   pkg,
   now,
+  only,
   onChoose,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pkg: MyPackage;
   now: Date;
+  only?: AddOnKind;
   onChoose: (pkg: PublicPackage) => void;
 }) {
   const t = useTranslations('studio.myPackage');
@@ -111,9 +139,19 @@ function UpgradeDialog({
       >
         <DialogHeader>
           <DialogTitle className="font-display text-2xl font-bold tracking-[-0.02em]">
-            {t('upgradeTitle')}
+            {only === 'days'
+              ? t('daysTitle')
+              : only === 'photos'
+                ? t('photosTitle')
+                : t('upgradeTitle')}
           </DialogTitle>
-          <DialogDescription>{t('upgradeIntro')}</DialogDescription>
+          <DialogDescription>
+            {only === 'days'
+              ? t('daysIntro')
+              : only === 'photos'
+                ? t('photosIntro')
+                : t('upgradeIntro')}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           {offers.isError ? (
@@ -128,7 +166,14 @@ function UpgradeDialog({
               {t('loading')}
             </p>
           ) : (
-            <PackageOffers pkg={pkg} offers={offers.data} now={now} onChoose={onChoose} dense />
+            <PackageOffers
+              pkg={pkg}
+              offers={offers.data}
+              now={now}
+              onChoose={onChoose}
+              only={only}
+              dense
+            />
           )}
         </div>
         <div className="flex justify-end">

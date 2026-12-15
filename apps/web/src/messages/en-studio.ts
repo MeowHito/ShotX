@@ -517,6 +517,15 @@ export const enStudio: StudioMessages = {
       upgrade: 'Upgrade',
       expiredBanner:
         'Your package has expired and your share links are closed for now. Renew to keep going.',
+      warnDays:
+        'Your package expires {date}. Your share links close after that. Buy more days to keep going.',
+      warnPhotosLow:
+        '{count, plural, one {# photo} other {# photos}} left to upload. Buy more photos before you run out.',
+      warnPhotosFull:
+        'All {limit, number} photos are used. Buy more photos to keep uploading; share links still work.',
+      buyDays: 'Buy days',
+      buyPhotos: 'Buy photos',
+      dismiss: 'Hide this message',
     },
     myPackage: {
       title: 'My package',

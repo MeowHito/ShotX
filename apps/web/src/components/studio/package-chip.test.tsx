@@ -14,7 +14,7 @@ import { apiClientFor, renderWithProviders } from '../../../test/render';
 import { DEFAULT_LOCALE, MESSAGES, TIME_ZONE } from '@/i18n/config';
 import { th } from '@/messages/th';
 import { ShareUnavailable } from '../share/share-gates';
-import { PackageChip, PackageExpiredBanner } from './package-chip';
+import { PackageChip, PackageExpiredBanner, PackageWarningBanners } from './package-chip';
 import { StudioShellView } from './studio-shell';
 
 // ADR 0026: the package chip and expired banner in the studio, and the closed share page.
@@ -155,6 +155,96 @@ describe('package chip', () => {
     renderWithProviders(<PackageExpiredBanner />, { api: apiClientFor(fake.fetch) });
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText(th.studio.package.expiredBanner)).toBeNull();
+  });
+});
+
+describe('running-out notices (owner, 2026-12-15)', () => {
+  const offers = {
+    packages: [
+      {
+        code: 'd7',
+        name: 'd7',
+        kind: 'plan' as const,
+        days: 7,
+        photoLimit: 3000,
+        featured: false,
+        free: false,
+        price: packageTotal(59_900, 700),
+      },
+      {
+        code: 'day1',
+        name: 'day1',
+        kind: 'days' as const,
+        days: 1,
+        photoLimit: 0,
+        featured: false,
+        free: false,
+        price: packageTotal(5_900, 700),
+      },
+      {
+        code: 'photo1000',
+        name: 'photo1000',
+        kind: 'photos' as const,
+        days: 0,
+        photoLimit: 1000,
+        featured: false,
+        free: false,
+        price: packageTotal(14_900, 700),
+      },
+    ],
+    currency: 'THB' as const,
+    vatRateBasisPoints: 700,
+    sales: { salesEnabled: true, featuredCode: 'd7', onlinePayment: true },
+  };
+
+  it('nothing with days and photos to spare', async () => {
+    const fake = new FakeApi({ myPackage: myPackage() });
+    renderWithProviders(<PackageWarningBanners now={NOW} />, { api: apiClientFor(fake.fetch) });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('the last day: "buy days" opens a popup with only the day add-ons', async () => {
+    const fake = new FakeApi({
+      myPackage: myPackage({ expiresAt: '2026-11-17T01:00:00.000Z' }),
+      packageOffers: offers,
+    });
+    renderWithProviders(<PackageWarningBanners now={NOW} />, { api: apiClientFor(fake.fetch) });
+    const notice = await screen.findByTestId('package-warning-days');
+    expect(notice).toHaveTextContent('แพ็กเกจจะหมดอายุ');
+    await userEvent.click(within(notice).getByRole('button', { name: th.studio.package.buyDays }));
+    const popup = await screen.findByRole('dialog', { name: th.studio.myPackage.daysTitle });
+    expect(await within(popup).findByTestId('offer-day1')).toBeInTheDocument();
+    expect(within(popup).queryByTestId('offer-photo1000')).toBeNull();
+    expect(within(popup).queryByTestId('offer-d7')).toBeNull();
+  });
+
+  it('100 photos left: "buy photos" with only the photo add-ons; ✕ hides it', async () => {
+    const fake = new FakeApi({
+      myPackage: myPackage({ photosUsed: 2900 }),
+      packageOffers: offers,
+    });
+    renderWithProviders(<PackageWarningBanners now={NOW} />, { api: apiClientFor(fake.fetch) });
+    const notice = await screen.findByTestId('package-warning-photos');
+    expect(notice).toHaveTextContent('อัปโหลดได้อีก 100 ภาพ');
+    await userEvent.click(
+      within(notice).getByRole('button', { name: th.studio.package.buyPhotos }),
+    );
+    const popup = await screen.findByRole('dialog', { name: th.studio.myPackage.photosTitle });
+    expect(await within(popup).findByTestId('offer-photo1000')).toBeInTheDocument();
+    expect(within(popup).queryByTestId('offer-day1')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(notice).getByRole('button', { name: th.studio.package.dismiss }));
+    expect(screen.queryByTestId('package-warning-photos')).toBeNull();
+    sessionStorage.clear();
+  });
+
+  it('no photos left: a notice that stays', async () => {
+    const fake = new FakeApi({ myPackage: myPackage({ photosUsed: 3000 }) });
+    renderWithProviders(<PackageWarningBanners now={NOW} />, { api: apiClientFor(fake.fetch) });
+    const notice = await screen.findByTestId('package-warning-photos-full');
+    expect(notice).toHaveTextContent('อัปโหลดครบ 3,000 ภาพแล้ว');
+    expect(within(notice).queryByRole('button', { name: th.studio.package.dismiss })).toBeNull();
   });
 });
 

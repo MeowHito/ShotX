@@ -11,7 +11,7 @@ import type { ClientStudioConfig } from '@/lib/server/config';
 import { AccountMenu, type StudioUser } from './account-menu';
 import { ActAsBanner } from './act-as-banner';
 import { NewMenu } from './new-menu';
-import { PackageChip, PackageExpiredBanner } from './package-chip';
+import { PackageChip, PackageExpiredBanner, PackageWarningBanners } from './package-chip';
 import { SearchBar } from './search-bar';
 import { SidebarNav } from './sidebar-nav';
 import { SnapMark } from './snap-mark';
@@ -158,6 +158,7 @@ export function StudioShellView({
           <main className="w-full flex-1 space-y-5 px-3 pt-4 pb-40 sm:px-6 sm:pt-6 xl:px-8">
             {banner}
             <PackageExpiredBanner />
+            <PackageWarningBanners />
             {children}
           </main>
         </div>
