@@ -144,14 +144,17 @@ describe('UsersTable', () => {
     expect(r.getByText('Free')).toBeInTheDocument();
     expect(r.getByText('สมัครเอง')).toBeInTheDocument();
     expect(r.getByText(/^ถึง 12 พ\.ย\. 2569/)).toBeInTheDocument();
-    expect(r.getByText('42/100 รูป')).toBeInTheDocument();
+    // Photos used: a bar under the photo count, its numbers on hover.
+    expect(r.getByRole('img', { name: '42/100 รูป' })).toHaveAttribute('title', '42/100 รูป');
+    expect(r.queryByText('42/100 รูป')).toBeNull();
+    expect(r.getByText('เหลือ 2 วัน')).toBeInTheDocument();
     expect(r.queryByText('หมดอายุ')).toBeNull();
 
     const e = within(rowOf('old@example.com'));
     expect(e.getByText('7 Days')).toBeInTheDocument();
     expect(e.getByText('หมดอายุ')).toBeInTheDocument();
     expect(e.getByText(/^หมดอายุเมื่อ 8 ต\.ค\. 2569/)).toBeInTheDocument();
-    expect(e.getByText('3,000/3,000 รูป')).toBeInTheDocument();
+    expect(e.getByRole('img', { name: '3,000/3,000 รูป' })).toBeInTheDocument();
 
     const l = within(rowOf('lapsed@example.com'));
     expect(l.getByText('หมดอายุ')).toBeInTheDocument();

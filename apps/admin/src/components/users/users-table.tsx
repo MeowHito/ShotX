@@ -79,8 +79,8 @@ function initialOf(user: AdminUser): string {
 const DAY_MS = 86_400_000;
 
 /**
- * The package, made to stand out (owner 2026-12-15): its name in a coloured pill (green while it
- * runs, red once it has run out), days left, the expiry, and a bar of photos used.
+ * The package (owner 2026-12-15): its name in a coloured pill (green while it runs, red once it
+ * has run out), days left and the expiry. Photos used show as a bar under the photo count.
  */
 function PackageCell({
   state,
@@ -93,18 +93,12 @@ function PackageCell({
   const format = useFormat();
   const { pkg, expired } = state;
   const daysLeft = Math.max(0, Math.ceil((Date.parse(pkg.expiresAt) - now) / DAY_MS));
-  const share = pkg.photoLimit > 0 ? Math.min(1, pkg.photosUsed / pkg.photoLimit) : 0;
   return (
-    <div
-      className={cn(
-        'w-56 rounded-lg border-l-4 px-3 py-2',
-        expired ? 'border-destructive bg-destructive/5' : 'border-emerald-500 bg-emerald-500/5',
-      )}
-    >
+    <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-1.5">
         <span
           className={cn(
-            'rounded-full px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap',
+            'rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap',
             expired ? 'bg-destructive/10 text-destructive' : 'bg-emerald-600 text-white',
           )}
         >
@@ -118,20 +112,31 @@ function PackageCell({
           </span>
         )}
       </div>
-      <div className="mt-1 text-xs whitespace-nowrap text-muted-foreground">
+      <div className="text-xs whitespace-nowrap text-muted-foreground">
         {expired
           ? t('package.expiredOn', { date: format.dateTime(pkg.expiresAt) })
           : t('package.until', { date: format.dateTime(pkg.expiresAt) })}
       </div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div
-          className={cn('h-full rounded-full', share >= 0.9 ? 'bg-destructive' : 'bg-primary')}
-          style={{ width: `${share * 100}%` }}
-        />
-      </div>
-      <div className="mt-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-        {t('package.photos', { used: pkg.photosUsed, limit: pkg.photoLimit })}
-      </div>
+    </div>
+  );
+}
+
+/** Photos used of the package's limit as a thin bar (its numbers on hover and to screen readers). */
+function PhotosUsedBar({ pkg }: { pkg: NonNullable<AdminUser['package']> }) {
+  const t = useTranslations('users');
+  const share = pkg.photoLimit > 0 ? Math.min(1, pkg.photosUsed / pkg.photoLimit) : 0;
+  const label = t('package.photos', { used: pkg.photosUsed, limit: pkg.photoLimit });
+  return (
+    <div
+      role="img"
+      aria-label={label}
+      title={label}
+      className="mt-1.5 ml-auto h-1.5 w-20 overflow-hidden rounded-full bg-muted"
+    >
+      <div
+        className={cn('h-full rounded-full', share >= 0.9 ? 'bg-destructive' : 'bg-primary')}
+        style={{ width: `${share * 100}%` }}
+      />
     </div>
   );
 }
@@ -238,9 +243,7 @@ export function UsersTable({
                   {user.role !== 'photographer' ? (
                     tc('none')
                   ) : packageState === null ? (
-                    <span className="inline-flex items-center rounded-full border px-3 py-1 text-sm font-medium whitespace-nowrap text-muted-foreground">
-                      {t('package.unlimited')}
-                    </span>
+                    <span className="text-muted-foreground">{t('package.unlimited')}</span>
                   ) : (
                     <PackageCell state={packageState} now={now} />
                   )}
@@ -277,6 +280,7 @@ export function UsersTable({
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
                   {user.photoCount !== null ? format.count(user.photoCount) : tc('none')}
+                  {packageState !== null ? <PhotosUsedBar pkg={packageState.pkg} /> : null}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                   {user.lastSignInAt !== null ? format.dateTime(user.lastSignInAt) : t('never')}
