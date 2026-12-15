@@ -117,7 +117,7 @@ describe('events (ADR 0016)', () => {
     expect(fake.ownerShares.get(share.id)?.share.url).toBe(share.url);
   });
 
-  it('edits the name and creates the link from the edit dialog', async () => {
+  it('edits the name, and the editor makes the missing link by itself', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
     const folder = fake.addFolder('Draft');
@@ -136,17 +136,13 @@ describe('events (ADR 0016)', () => {
     expect(fake.callsTo(DRIVE_ROUTES.updateFolder).map((c) => c.body)).toEqual([
       { name: 'Bangkok Run' },
     ]);
-    // No designs yet: a shortcut to the designer.
-    expect(
-      await within(dialog).findByRole('link', { name: th.shareForm.designCreate }),
-    ).toHaveAttribute('href', '/studio/designs');
-
-    // No link yet: the share form creates one.
-    await user.click(within(dialog).getByRole('button', { name: th.shareForm.create }));
-    await waitFor(() => expect(fake.callsTo(SHARE_ROUTES.create)).toHaveLength(1));
+    // No link yet: the editor makes one with the default settings, no button to press.
     expect(
       await within(dialog).findByRole('button', { name: th.event.unpublish }),
     ).toBeInTheDocument();
+    expect(fake.callsTo(SHARE_ROUTES.create)).toHaveLength(1);
+    expect(within(dialog).queryByRole('button', { name: th.shareForm.create })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: th.shareForm.save })).toBeInTheDocument();
   });
 
   it('sets the 2:3 cover from the event photos, then back to automatic (ADR 0028)', async () => {
@@ -192,7 +188,6 @@ describe('events (ADR 0016)', () => {
     await screen.findByRole('list', { name: th.event.events });
     await user.click(within(cardOf('Trail')).getByRole('button', { name: 'แก้ไข Trail' }));
     const dialog = await screen.findByRole('dialog', { name: th.event.dialog.title });
-    await user.click(await within(dialog).findByRole('button', { name: th.shareForm.create }));
     await within(dialog).findByRole('button', { name: th.event.unpublish });
     const created = fake.callsTo(SHARE_ROUTES.create).at(-1)?.body as { designId?: unknown };
     expect(created.designId ?? null).toBeNull();

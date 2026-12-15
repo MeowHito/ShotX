@@ -14,12 +14,13 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { NameDialog } from '@/components/drive/name-dialog';
 import { useUploadPickers } from '@/components/upload/upload-pickers';
+import { useCreateEventLink } from '@/lib/drive/event-link';
 import { useCreateFolder, useDriveUsage } from '@/lib/drive/queries';
 import { shortcutHint } from '@/lib/studio/shortcuts';
 import { useStudio } from './studio-context';
 
 /**
- * "+ New" (studio.new): new folder, upload files, upload folder, into the folder the page shows. Registers
+ * "+ New" (studio.new): new folder (an event, made with its link), upload files, upload folder, into the folder the page shows. Registers
  * the commands for the global shortcuts (⌥C / Alt+C, ⇧U / Shift+U). Uploads are disabled while
  * the API blocks them (quota or subscription).
  */
@@ -31,6 +32,7 @@ export function NewMenu() {
   const uploadsBlocked = (usage.data?.uploadsBlockedBy ?? null) !== null;
   const pickers = useUploadPickers(folderId);
   const createFolder = useCreateFolder();
+  const createEventLink = useCreateEventLink();
   const [creating, setCreating] = useState(false);
 
   // The latest pickers and state for the registered commands.
@@ -91,7 +93,12 @@ export function NewMenu() {
         label={t('createFolder.nameLabel')}
         placeholder={t('createFolder.placeholder')}
         submitLabel={t('createFolder.submit')}
-        onSubmit={(name) => createFolder.mutateAsync({ parentId: folderId, name })}
+        onSubmit={async (name) => {
+          const folder = await createFolder.mutateAsync({ parentId: folderId, name });
+          // The event's link comes with it (owner 2026-12-15). If that fails (say the package
+          // has run out) the event still stands, and its editor makes the link when opened.
+          await createEventLink(folder.id).catch(() => undefined);
+        }}
       />
     </>
   );

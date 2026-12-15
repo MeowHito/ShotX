@@ -1,4 +1,4 @@
-import { DRIVE_ROOT, DRIVE_ROUTES, UPLOAD_ROUTES } from '@shotx/shared';
+import { DRIVE_ROOT, DRIVE_ROUTES, SHARE_ROUTES, UPLOAD_ROUTES } from '@shotx/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -113,6 +113,17 @@ describe('DriveBrowser', () => {
     expect(fake.callsTo(DRIVE_ROUTES.createFolder).at(-1)?.body).toEqual({
       parentId: null,
       name: 'Day 2',
+    });
+    // The new event comes with its link (owner 2026-12-15); the failed name made none.
+    await waitFor(() => expect(fake.callsTo(SHARE_ROUTES.create)).toHaveLength(1));
+    expect(fake.callsTo(SHARE_ROUTES.create)[0]?.body).toMatchObject({
+      target: { type: 'folder' },
+      mode: 'gallery',
+      allowDownload: true,
+      downloadSize: 'web',
+      password: null,
+      expiresAt: null,
+      designId: null,
     });
   });
 

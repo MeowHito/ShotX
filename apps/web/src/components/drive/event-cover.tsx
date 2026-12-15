@@ -145,9 +145,9 @@ export function EventCoverSection({ folder }: { folder: DriveFolder }) {
 
   return (
     <section className="grid gap-3" aria-labelledby={`${folder.id}-cover`}>
-      <h4 id={`${folder.id}-cover`} className="text-sm font-medium">
+      <h3 id={`${folder.id}-cover`} className="text-sm font-semibold">
         {t('cover')}
-      </h4>
+      </h3>
       <div className="flex gap-4">
         <div
           className="relative flex aspect-[2/3] w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted sm:w-28"
