@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { itemRef, useEmptyTrash, useRestoreItems, useTrash } from '@/lib/drive/queries';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
 import { useFormatBytes } from '@/lib/i18n/use-format';
+import { clickSelect, type SelectKeys } from '@/lib/studio/selection';
 import { DriveGrid } from './drive-grid';
 import { ItemCard } from './item-card';
 
@@ -35,13 +36,19 @@ export function TrashView() {
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
 
-  function toggle(item: TrashItem) {
-    setSelected((prev) => {
-      const next = new Map(prev);
-      if (next.has(item.id)) next.delete(item.id);
-      else next.set(item.id, item);
-      return next;
-    });
+  /** The item clicked last: Shift+click adds everything from it to the item clicked now. */
+  const [anchorId, setAnchorId] = useState<string | null>(null);
+
+  function select(item: TrashItem, keys?: SelectKeys) {
+    const result = clickSelect(
+      trash.items.map((i) => i.id),
+      new Set(selected.keys()),
+      anchorId,
+      item.id,
+      keys?.shiftKey === true,
+    );
+    setSelected(new Map(trash.items.filter((i) => result.selected.has(i.id)).map((i) => [i.id, i])));
+    setAnchorId(result.anchor);
   }
 
   async function restoreSelected() {
@@ -145,7 +152,7 @@ export function TrashView() {
             <ItemCard
               item={item}
               selected={selected.has(item.id)}
-              onToggleSelect={() => toggle(item)}
+              onToggleSelect={(keys) => select(item, keys)}
               href={null}
               subtitle={t('trash.purgeAt', {
                 date: format.dateTime(new Date(item.purgeAt), { dateStyle: 'medium' }),

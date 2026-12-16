@@ -26,6 +26,7 @@ import {
   useId,
   useRef,
 } from 'react';
+import { keepShiftClickFromSelectingText, type SelectKeys } from '@/lib/studio/selection';
 import { useFormatBytes } from '@/lib/i18n/use-format';
 import { EventPhotoCount, EventQr, EventStats } from './event-overview';
 
@@ -34,7 +35,8 @@ export type ItemLayout = 'grid' | 'list';
 export interface ItemCardProps {
   item: DriveItem;
   selected: boolean;
-  onToggleSelect: () => void;
+  /** The checkbox (or a click on a file without onPrimaryClick); Shift / ⌘ / Ctrl come along. */
+  onToggleSelect: (keys?: SelectKeys) => void;
   /** Folders open on click (the drive); null in the trash. */
   href: string | null;
   /** Second line, e.g. the purge date in the trash. */
@@ -449,7 +451,7 @@ export function ItemCard({
 
   function onClick(event: MouseEvent) {
     if (onPrimaryClick !== undefined) onPrimaryClick(event);
-    else if (href === null) onToggleSelect();
+    else if (href === null) onToggleSelect(event);
   }
 
   const focusRing =
@@ -538,6 +540,7 @@ export function ItemCard({
         href={href}
         className={primaryClass}
         onClick={onClick}
+        onMouseDown={keepShiftClickFromSelectingText}
         onKeyDown={onKeyDown}
         data-item-id={item.id}
         draggable={false}
@@ -550,6 +553,7 @@ export function ItemCard({
         type="button"
         className={primaryClass}
         onClick={onClick}
+        onMouseDown={keepShiftClickFromSelectingText}
         onKeyDown={onKeyDown}
         aria-pressed={selected}
         aria-label={t('select', { name: item.name })}
@@ -560,8 +564,15 @@ export function ItemCard({
     );
 
   const checkbox = !selectable ? null : (
-    // A 44 px touch target around the 20 px box.
+    // A 44 px touch target around the 20 px box. Clicks are handled here, not by onCheckedChange,
+    // so Shift (a range) and ⌘/Ctrl reach the list; the label's own padding counts as the box.
+    // biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox inside is the control.
     <label
+      onClick={(event) => {
+        event.preventDefault();
+        onToggleSelect(event);
+      }}
+      onMouseDown={keepShiftClickFromSelectingText}
       className={cn(
         'flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity',
         !list && 'absolute top-0.5 left-0.5',
@@ -573,7 +584,12 @@ export function ItemCard({
     >
       <Checkbox
         checked={selected}
-        onCheckedChange={onToggleSelect}
+        onClick={(event) => {
+          // preventDefault: no toggle of its own (`checked` is ours); the label handles it once.
+          event.preventDefault();
+          event.stopPropagation();
+          onToggleSelect(event);
+        }}
         aria-label={t('select', { name: item.name })}
         className={cn(
           'shadow-sm',

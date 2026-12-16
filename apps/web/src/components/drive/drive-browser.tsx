@@ -66,6 +66,7 @@ import { pollOwnerZipJob, startBrowserDownload } from '@/lib/downloads/downloads
 import { useErrorMessage } from '@/lib/errors/use-error-message';
 import { copyToClipboard } from '@/lib/studio/clipboard';
 import { useOwnerDownload, useUpdateShare } from '@/lib/studio/queries';
+import { clickSelect, type SelectKeys } from '@/lib/studio/selection';
 import {
   arrowStep,
   clickModifier,
@@ -231,6 +232,26 @@ export function DriveBrowser({
     setAnchorId(item.id);
   }
 
+  /** A click that selects (the checkbox, or the item with Shift / ⌘ / Ctrl): see clickSelect. */
+  function clickSelectItem(item: DriveItem, keys?: SelectKeys) {
+    const result = clickSelect(
+      items.map((i) => i.id),
+      new Set(selected.keys()),
+      anchorId,
+      item.id,
+      keys?.shiftKey === true,
+    );
+    setSelected((prev) => {
+      const next = new Map<string, DriveItem>();
+      for (const i of items) if (result.selected.has(i.id)) next.set(i.id, i);
+      // Kept items that are no longer listed (rare: a refetch) stay as they were.
+      for (const [id, i] of prev) if (result.selected.has(id) && !next.has(id)) next.set(id, i);
+      return next;
+    });
+    setAnchorId(result.anchor);
+  }
+
+  /** Keyboard Shift+arrows: exactly the anchor..target range (it can shrink, like a desktop). */
   function selectRange(fromId: string | null, toId: string) {
     const to = items.findIndex((i) => i.id === toId);
     const from = fromId === null ? to : items.findIndex((i) => i.id === fromId);
@@ -848,8 +869,9 @@ export function DriveBrowser({
   function onItemClick(item: DriveItem, event: MouseEvent) {
     const modifier = clickModifier(event, apple);
     if (modifier === 'range') {
+      // Adds anchor..item to what is selected, like a Shift-click on the checkbox.
       event.preventDefault();
-      selectRange(anchorId, item.id);
+      clickSelectItem(item, event);
       return;
     }
     // ⌘/Ctrl+click, or any tap while something is selected (selection mode on phones).
@@ -878,7 +900,7 @@ export function DriveBrowser({
             layout={layout}
             selected={selected.has(item.id)}
             selectionMode={selected.size > 0}
-            onToggleSelect={() => toggle(item)}
+            onToggleSelect={(keys) => clickSelectItem(item, keys)}
             onPrimaryClick={(event) => onItemClick(item, event)}
             onPreview={() => setDetails(item)}
             focusRequest={focusTarget?.id === item.id ? focusTarget.token : undefined}

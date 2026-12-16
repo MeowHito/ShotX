@@ -333,6 +333,41 @@ describe('recent and search pages', () => {
     expect(fake.files.get(old.id)?.deletedAt).not.toBeNull();
   });
 
+  it('ล่าสุด: Shift+click on a checkbox adds the range from the last one ticked, ⌘/Ctrl+click one more', async () => {
+    const user = userEvent.setup();
+    const fake = new FakeApi();
+    const event = fake.addFolder('Event');
+    for (const n of [1, 2, 3, 4, 5, 6]) fake.addFile(`p${n}.jpg`, event.id);
+    renderWithProviders(<RecentView />, { api: apiClientFor(fake.fetch) });
+    const list = await screen.findByRole('list', { name: th.recent.title });
+    const box = (name: string) =>
+      within(list).getByRole('checkbox', { name: th.drive.select.replace('{name}', name) });
+    const checked = () =>
+      within(list)
+        .getAllByRole('checkbox')
+        .filter((c) => c.getAttribute('aria-checked') === 'true')
+        .map((c) => c.getAttribute('aria-label'));
+
+    // Newest first: p6 … p1. Tick p6, then Shift+tick p3: p6, p5, p4, p3.
+    await user.click(box('p6.jpg'));
+    await user.keyboard('{Shift>}');
+    await user.click(box('p3.jpg'));
+    await user.keyboard('{/Shift}');
+    expect(checked()).toHaveLength(4);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      th.drive.selectedCount.replace('{count, number}', '4'),
+    );
+    // ⌘ (or Ctrl) + click adds just one photo, not a range.
+    await user.keyboard('{Meta>}');
+    await user.click(box('p1.jpg'));
+    await user.keyboard('{/Meta}');
+    expect(checked()).toHaveLength(5);
+    expect(box('p2.jpg')).toHaveAttribute('aria-checked', 'false');
+    // A plain click on a ticked one takes it out.
+    await user.click(box('p5.jpg'));
+    expect(checked()).toHaveLength(4);
+  });
+
   it('search shows each result with its location, and asks for a criterion first', async () => {
     const fake = new FakeApi();
     const event = fake.addFolder('งานวิ่ง 2569');

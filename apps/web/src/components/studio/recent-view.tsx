@@ -11,6 +11,7 @@ import { ItemCard } from '@/components/drive/item-card';
 import { RenameFilesDialog } from '@/components/drive/rename-files-dialog';
 import { itemRef, useRecent, useRestoreItems, useTrashItems } from '@/lib/drive/queries';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
+import { clickSelect } from '@/lib/studio/selection';
 import { useLayoutPreference } from '@/lib/studio/view-preference';
 import { useStudio } from './studio-context';
 
@@ -63,15 +64,24 @@ export function RecentView() {
   const selection = recent.items.filter((f) => selectedIds.has(f.id));
   const allSelected = recent.items.length > 0 && selection.length === recent.items.length;
 
-  function toggle(file: DriveFile) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(file.id)) next.delete(file.id);
-      else next.add(file.id);
-      return next;
-    });
+  /** The file clicked last: Shift+click adds everything from it to the file clicked now. */
+  const [anchorId, setAnchorId] = useState<string | null>(null);
+
+  function select(file: DriveFile, range: boolean) {
+    const result = clickSelect(
+      recent.items.map((f) => f.id),
+      selectedIds,
+      anchorId,
+      file.id,
+      range,
+    );
+    setSelectedIds(result.selected);
+    setAnchorId(result.anchor);
   }
-  const clearSelection = () => setSelectedIds(new Set());
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    setAnchorId(null);
+  };
 
   async function trash(targets: readonly DriveFile[]) {
     const refs = targets.map(itemRef);
@@ -235,10 +245,11 @@ export function RecentView() {
               selected={selectedIds.has(file.id)}
               selectionMode={selection.length > 0}
               checkboxAlwaysVisible
-              onToggleSelect={() => toggle(file)}
+              onToggleSelect={(keys) => select(file, keys?.shiftKey === true)}
               onPrimaryClick={(event) => {
                 event.preventDefault();
-                if (selection.length > 0 || event.metaKey || event.ctrlKey) toggle(file);
+                if (event.shiftKey) select(file, true);
+                else if (selection.length > 0 || event.metaKey || event.ctrlKey) select(file, false);
                 else setDetails(file);
               }}
               onPreview={() => setDetails(file)}
