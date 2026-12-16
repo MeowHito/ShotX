@@ -238,7 +238,7 @@ describe('share management', () => {
     expect(within(dialog).getByText(th.shareForm.faceOnlyFolderOnly)).toBeInTheDocument();
   });
 
-  it('lists all shares and shows per-share stats and edits settings', async () => {
+  it("lists all shares and shows an event link's stats", async () => {
     const fake = new FakeApi();
     const folder = fake.addFolder('Event');
     const api = apiClientFor(fake.fetch);
@@ -255,22 +255,37 @@ describe('share management', () => {
     );
     list.unmount();
 
-    renderWithProviders(<ShareDetails shareId={created.id} />, { api });
-    const totals = await screen.findAllByText(th.shareStats.visitors);
-    // One card in the totals and one column in the per-day table.
-    expect(totals).toHaveLength(2);
-    expect(totals[0]?.nextElementSibling).toHaveTextContent('30');
-    expect(screen.getByText('2026-10-24')).toBeInTheDocument();
-    expect(screen.getByText(/อัปเดตล่าสุด/)).toBeInTheDocument();
-    expect(fake.callsTo(SHARE_ROUTES.stats)).toHaveLength(1);
-
-    // Edit: turn downloads off; the password stays unless retyped.
-    await userEvent.click(screen.getByRole('checkbox', { name: th.shareForm.allowDownload }));
-    await userEvent.click(screen.getByRole('button', { name: th.shareForm.save }));
-    expect(await screen.findByText(th.shareForm.saved)).toBeInTheDocument();
-    const patch = fake.callsTo(SHARE_ROUTES.update)[0]?.body as Record<string, unknown>;
-    expect(patch).toMatchObject({ allowDownload: false, expiresAt: null });
-    expect('password' in patch).toBe(false);
+    // The stats page (owner 2026-12-17): numbers and charts only, the settings are in the event
+    // editor. The canned days are 23 and 24 Oct, inside the last 30 days of NOW.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-25T05:00:00.000Z'));
+    try {
+      renderWithProviders(<ShareDetails shareId={created.id} />, { api });
+      expect(await screen.findByRole('heading', { name: 'Event' })).toBeInTheDocument();
+      expect(await screen.findByText(th.shareStats.visitorsHint)).toBeInTheDocument();
+      expect(screen.getByText('30')).toBeInTheDocument();
+      // Scans: 15 by 12 people; downloads: 21 by 9 people.
+      expect(screen.getByText('15')).toBeInTheDocument();
+      expect(screen.getByText('จาก 12 คน · เฉลี่ย 1.3 ครั้ง/คน')).toBeInTheDocument();
+      expect(screen.getByText('จาก 9 คน · เฉลี่ย 2.3 ครั้ง/คน')).toBeInTheDocument();
+      // What the visitors did: 12 of 30 scanned (40%), 9 downloaded (30%).
+      const journey = screen.getByRole('region', { name: th.shareStats.journey.title });
+      expect(within(journey).getByText('40%')).toBeInTheDocument();
+      expect(within(journey).getByText('30%')).toBeInTheDocument();
+      // The chart shows one measure at a time.
+      expect(screen.getByText('ผู้เข้าชมรวม 30 ในช่วงนี้')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('radio', { name: th.shareStats.scans }));
+      expect(screen.getByText('สแกนหน้ารวม 15 ในช่วงนี้')).toBeInTheDocument();
+      // Every day with activity in the table, newest first.
+      const rows = within(screen.getByRole('table')).getAllByRole('row');
+      expect(rows).toHaveLength(3);
+      expect(rows[1]).toHaveTextContent('24 ต.ค. 2569');
+      expect(screen.getByText(/อัปเดตล่าสุด/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: th.shareForm.save })).toBeNull();
+      expect(fake.callsTo(SHARE_ROUTES.stats)).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -224,7 +224,6 @@ describe('top bar', () => {
     renderShell(new FakeApi(), { nav: MAC });
     const picker = screen.getByTestId('upload-files-input');
     const click = vi.spyOn(picker, 'click');
-    await waitFor(() => expect(screen.getByRole('button', { name: th.studio.new })).toBeEnabled());
     await user.keyboard('{Shift>}U{/Shift}');
     await waitFor(() => expect(click).toHaveBeenCalled());
     await user.keyboard('{Meta>}/{/Meta}');

@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeApi } from '../../../test/fake-api';
 import { apiClientFor, renderWithProviders } from '../../../test/render';
 import { th } from '@/messages/th';
-import { NewMenu } from '../studio/new-menu';
+import { NewCommands } from '../studio/new-commands';
 import { StudioProvider } from '../studio/studio-context';
 import { DriveBrowser } from './drive-browser';
 
@@ -39,7 +39,7 @@ function Studio({
   void fake;
   return (
     <StudioProvider nav={nav as Navigator} config={CONFIG}>
-      <NewMenu />
+      <NewCommands />
       <DriveBrowser key={folderRef} folderRef={folderRef} startDownload={startDownload} />
     </StudioProvider>
   );

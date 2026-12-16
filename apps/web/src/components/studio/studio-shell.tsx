@@ -10,7 +10,7 @@ import { parseSearch, SEARCH_PATH } from '@/lib/drive/search-params';
 import type { ClientStudioConfig } from '@/lib/server/config';
 import { AccountMenu, type StudioUser } from './account-menu';
 import { ActAsBanner } from './act-as-banner';
-import { NewMenu } from './new-menu';
+import { NewCommands } from './new-commands';
 import { PackageChip, PackageExpiredBanner, PackageWarningBanners } from './package-chip';
 import { SearchBar } from './search-bar';
 import { SidebarNav } from './sidebar-nav';
@@ -23,7 +23,7 @@ import { StudioProvider } from './studio-context';
  * - phones (< md): a top bar with the menu button; the aside is a slide-over drawer;
  * - tablets in portrait (md to lg): a collapsible rail of icons beside the content;
  * - tablets in landscape and desktops (lg and up): the full aside.
- * The top bar holds the search, "+ New" (studio.new) and the account menu.
+ * The top bar holds the search and the account menu (the "+ New" menu went 2026-12-17; NewCommands keeps its commands).
  */
 export function StudioShellView({
   pathname,
@@ -151,7 +151,7 @@ export function StudioShellView({
               />
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              <NewMenu />
+              <NewCommands />
               <AccountMenu user={user} />
             </div>
           </header>

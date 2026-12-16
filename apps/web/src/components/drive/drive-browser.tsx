@@ -31,7 +31,6 @@ import {
   Share2Icon,
   SquareArrowOutUpRightIcon,
   Trash2Icon,
-  TypeIcon,
   UserPlusIcon,
   XIcon,
 } from 'lucide-react';
@@ -137,7 +136,7 @@ function qrTargetOf(folder: DriveFolder): QrTarget | null {
 /**
  * The studio drive: one folder's contents with rename, move, trash, share, details and download,
  * from the item menus (kebab, right-click, long-press), the selection bar and the keyboard
- * (src/lib/studio/shortcuts). New folders and uploads come from the shell's "+ New" (studio.new) menu, which
+ * (src/lib/studio/shortcuts). New folders and uploads come from the shell's NewCommands, which
  * targets the folder this page registers as current.
  */
 export function DriveBrowser({
@@ -215,7 +214,7 @@ export function DriveBrowser({
   const selection = [...selected.values()];
   const location = listing.folder?.name ?? t('drive.root');
 
-  // The "+ New" (studio.new) menu and search scope follow this folder.
+  // New folders, uploads (NewCommands) and search scope follow this folder.
   const { setCurrentFolder } = studio;
   useEffect(() => {
     setCurrentFolder(folderId);
@@ -400,8 +399,9 @@ export function DriveBrowser({
   }
 
   /**
-   * Every action of the event's ⋮ menu as an icon on the wide card (owner 2026-12-04): the link
-   * group, then managing the event, then the trash at the far end.
+   * The wide card's icons, one row (owner 2026-12-04; another link, rename, move and details
+   * dropped 2026-12-17, they stay in the right-click menu): the link group, then managing the
+   * event, then the trash at the far end.
    */
   function eventToolsFor(folder: DriveFolder): EventTool[] {
     const target = qrTargetOf(folder);
@@ -463,36 +463,12 @@ export function DriveBrowser({
         },
       },
       {
-        id: 'share',
-        group: 'link',
-        icon: UserPlusIcon,
-        label: tTools('share.label'),
-        detail: tTools('share.detail'),
-        onSelect: () => setSharing({ type: 'folder', id: folder.id, name: folder.name }),
-      },
-      {
         id: 'download',
         group: 'manage',
         icon: DownloadIcon,
         label: tTools('download.label'),
         detail: tTools('download.detail'),
         onSelect: () => void downloadZip(folder),
-      },
-      {
-        id: 'rename',
-        group: 'manage',
-        icon: TypeIcon,
-        label: tTools('rename.label'),
-        detail: tTools('rename.detail'),
-        onSelect: () => startRename([folder]),
-      },
-      {
-        id: 'move',
-        group: 'manage',
-        icon: FolderInputIcon,
-        label: tTools('move.label'),
-        detail: tTools('move.detail'),
-        onSelect: () => setMoving([folder]),
       },
     );
     if (folder.coverFileId !== null) {
@@ -505,25 +481,15 @@ export function DriveBrowser({
         onSelect: () => void changeCover(folder.id, null),
       });
     }
-    tools.push(
-      {
-        id: 'info',
-        group: 'manage',
-        icon: InfoIcon,
-        label: tTools('info.label'),
-        detail: tTools('info.detail'),
-        onSelect: () => setDetails(folder),
-      },
-      {
-        id: 'trash',
-        group: 'danger',
-        icon: Trash2Icon,
-        label: tTools('trash.label'),
-        detail: tTools('trash.detail'),
-        destructive: true,
-        onSelect: () => void trash([folder]),
-      },
-    );
+    tools.push({
+      id: 'trash',
+      group: 'danger',
+      icon: Trash2Icon,
+      label: tTools('trash.label'),
+      detail: tTools('trash.detail'),
+      destructive: true,
+      onSelect: () => void trash([folder]),
+    });
     return tools;
   }
 
@@ -998,7 +964,20 @@ export function DriveBrowser({
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Breadcrumbs ancestors={listing.ancestors} current={listing.folder} />
-            {viewToggle}
+            <div className="flex items-center gap-2">
+              {/* The top bar's "+ New" went (owner 2026-12-17): uploads into this folder. */}
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-11 sm:h-10"
+                disabled={uploadsBlocked !== null}
+                onClick={() => studio.run('uploadFiles')}
+              >
+                <CloudUploadIcon className="text-primary dark:text-cyan-300" aria-hidden />
+                {t('drive.uploadFiles')}
+              </Button>
+              {viewToggle}
+            </div>
           </div>
         )}
 

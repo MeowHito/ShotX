@@ -45,7 +45,7 @@ export function eventLink(shares: readonly OwnerShare[]): OwnerShare | null {
  * publish / unpublish (the same link either way), the link settings, the page design (changed in
  * place, ADR 0019) and the event screen. An event without a
  * link gets one made with the default settings as soon as the editor opens (no "create link"
- * button); a new event already has it (NewMenu). The name's save button sits at the bottom right
+ * button); a new event already has it (NewCommands). The name's save button sits at the bottom right
  * of the screen and a save pops up "saved" (owner 2026-12-16). Every column is
  * `minmax(0,1fr)`, so a long link is cut with an ellipsis instead of widening the page.
  */

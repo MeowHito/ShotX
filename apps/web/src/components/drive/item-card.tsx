@@ -105,9 +105,9 @@ export interface EventTool {
 
 /**
  * Height of the wide event card (and its grid row): the 192 px cover beside the name and QR, the
- * 130 px visitors and totals, and two 36 px rows of icons, with gaps, padding and borders.
+ * 130 px visitors and totals, and one 36 px row of icons, with gaps, padding and borders.
  */
-export const EVENT_WIDE_CARD_PX = 440;
+export const EVENT_WIDE_CARD_PX = 402;
 
 /** An icon button with a tooltip (label and one line of detail) above it, after a short hover. */
 function ToolButton({ tool, align }: { tool: EventTool; align: 'start' | 'center' | 'end' }) {
@@ -115,7 +115,7 @@ function ToolButton({ tool, align }: { tool: EventTool; align: 'start' | 'center
   const Icon = tool.icon;
   const className = cn(
     buttonVariants({ variant: 'ghost', size: 'icon' }),
-    'size-9 text-muted-foreground hover:text-foreground',
+    'size-8 text-muted-foreground hover:text-foreground @min-[300px]:size-9',
     tool.destructive && 'hover:bg-destructive/10 hover:text-destructive',
     tool.disabled && 'pointer-events-none opacity-40',
   );
@@ -160,8 +160,8 @@ function ToolButton({ tool, align }: { tool: EventTool; align: 'start' | 'center
 }
 
 /**
- * The wide card's icons in two rows: the link's tools, then managing the event with the trash at
- * the far end.
+ * The wide card's icons in one row (owner 2026-12-17, was two): the link's tools, a divider, managing
+ * the event, and the trash at the far end. The icons go from 36 to 32 px on the narrowest cards.
  */
 function ToolRow({
   tools,
@@ -176,33 +176,34 @@ function ToolRow({
   const link = tools.filter((t) => t.group === 'link');
   const manage = tools.filter((t) => t.group === 'manage');
   const danger = tools.filter((t) => t.group === 'danger');
-  const alignOf = (i: number, count: number): 'start' | 'center' | 'end' =>
+  const count = link.length + manage.length;
+  const alignOf = (i: number): 'start' | 'center' | 'end' =>
     i < 2 ? 'start' : i >= count - 2 ? 'end' : 'center';
   return (
     <div
       role="toolbar"
       aria-label={label}
       className={cn(
-        'space-y-0.5',
-        !bare && 'border-t border-border pt-1.5 dark:border-white/5',
+        'flex items-center gap-0.5',
+        // A size container only when it spans the card: a shrink-0 one would collapse to 0.
+        !bare && '@container border-t border-border pt-1.5 dark:border-white/5',
         bare && 'shrink-0',
       )}
     >
-      <div className="flex items-center gap-0.5">
-        {link.map((tool, i) => (
-          <ToolButton key={tool.id} tool={tool} align={alignOf(i, 6)} />
+      {link.map((tool, i) => (
+        <ToolButton key={tool.id} tool={tool} align={alignOf(i)} />
+      ))}
+      {link.length > 0 && manage.length > 0 ? (
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-border dark:bg-white/10" aria-hidden />
+      ) : null}
+      {manage.map((tool, i) => (
+        <ToolButton key={tool.id} tool={tool} align={alignOf(link.length + i)} />
+      ))}
+      <span className="ml-auto flex items-center gap-0.5">
+        {danger.map((tool) => (
+          <ToolButton key={tool.id} tool={tool} align="end" />
         ))}
-      </div>
-      <div className="flex items-center gap-0.5">
-        {manage.map((tool, i) => (
-          <ToolButton key={tool.id} tool={tool} align={alignOf(i, 6)} />
-        ))}
-        <span className="ml-auto flex items-center gap-0.5">
-          {danger.map((tool) => (
-            <ToolButton key={tool.id} tool={tool} align="end" />
-          ))}
-        </span>
-      </div>
+      </span>
     </div>
   );
 }

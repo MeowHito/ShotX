@@ -18,7 +18,7 @@ import { ShortcutsDialog } from './shortcuts-dialog';
 
 /**
  * Studio-wide state shared by the shell (top bar, aside) and the page content:
- * - the folder the page shows (the "+ New" (studio.new) menu creates and uploads there, search can scope
+ * - the folder the page shows (NewCommands creates and uploads there, search can scope
  *   to it); null at the drive root and on pages without a folder;
  * - commands other parts register (new folder, upload, focus search) so the global shortcuts can
  *   run them;
