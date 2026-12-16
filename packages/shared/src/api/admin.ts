@@ -72,6 +72,28 @@ export const adminUserSchema = z.object({
    */
   photoCount: z.number().int().nonnegative().nullable(),
   /**
+   * The photographer's recent uploads and how far they got (owner 2026-12-16: "uploaded 60, 30/60
+   * ready, 30 waiting"). Every file not in the trash, photo or video, created in the last 24 hours,
+   * or since `pendingSince` when that is older, so a backlog is never cut in half. `uploading`:
+   * the browser is still sending it; `processing`: sent, waiting in the media queue or being made
+   * into thumbnails; `failed`: rejected or broken. `pendingSince`: when the oldest file still
+   * uploading or processing was created (null: nothing pending). `lastUploadAt`: the newest file
+   * not in the trash, any age (null: none). Null for admins. Optional so an older api build still
+   * parses.
+   */
+  uploads: z
+    .object({
+      pendingSince: isoDateTimeSchema.nullable(),
+      total: z.number().int().nonnegative(),
+      ready: z.number().int().nonnegative(),
+      uploading: z.number().int().nonnegative(),
+      processing: z.number().int().nonnegative(),
+      failed: z.number().int().nonnegative(),
+      lastUploadAt: isoDateTimeSchema.nullable(),
+    })
+    .nullable()
+    .optional(),
+  /**
    * ADR 0026: the photographer's package (`photographer_packages` joined with `packages`), in the
    * same shape as GET /me/package; `expired` is packageExpired(row, now) at the answer. Null when
    * the photographer has no package row (unlimited, every admin-created account) and for admins.

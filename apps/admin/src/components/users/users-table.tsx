@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@shotx/ui';
-import { EllipsisIcon } from 'lucide-react';
+import { CircleCheckIcon, EllipsisIcon, Loader2Icon } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -141,6 +141,126 @@ function PhotosUsedBar({ pkg }: { pkg: NonNullable<AdminUser['package']> }) {
   );
 }
 
+/**
+ * Photos and storage in one cell (owner 2026-12-16): the package's photos used of its limit
+ * (`4,619 / 10,000`, as the studio shows it) with a bar, else the photo count; the storage used
+ * small underneath.
+ */
+function PhotosCell({
+  user,
+  pkg,
+}: {
+  user: AdminUser;
+  pkg: NonNullable<AdminUser['package']> | null;
+}) {
+  const t = useTranslations('users');
+  const tc = useTranslations('common');
+  const format = useFormat();
+  return (
+    <div className="flex flex-col items-end">
+      <div
+        className="whitespace-nowrap tabular-nums"
+        title={
+          user.photoCount !== null ? t('photosInDrive', { count: user.photoCount }) : undefined
+        }
+      >
+        {pkg !== null ? (
+          <>
+            <span className="font-medium">{format.count(pkg.photosUsed)}</span>
+            <span className="text-muted-foreground"> / {format.count(pkg.photoLimit)}</span>
+          </>
+        ) : user.photoCount !== null ? (
+          format.count(user.photoCount)
+        ) : (
+          tc('none')
+        )}
+      </div>
+      {pkg !== null ? <PhotosUsedBar pkg={pkg} /> : null}
+      {user.usedBytes !== null ? (
+        <div
+          className="mt-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+          title={format.bytes(user.usedBytes)}
+        >
+          {t('storageSmall', { size: format.gigabytes(user.usedBytes) })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const DAY_MS_24H = 24 * 60 * 60 * 1000;
+
+/**
+ * Where the photographer's recent uploads are (owner 2026-12-16: "uploaded 60, 30/60 done, 30
+ * waiting"): ready of all with a bar split by state (ready, waiting to be processed, still being
+ * sent, failed) and the counts that aren't ready yet. Nothing in 24 hours: when the last one was.
+ */
+function UploadsCell({ uploads, now }: { uploads: NonNullable<AdminUser['uploads']>; now: number }) {
+  const t = useTranslations('users.uploads');
+  const format = useFormat();
+  const { total, ready, uploading, processing, failed } = uploads;
+  if (total === 0) {
+    return (
+      <div className="text-xs text-muted-foreground">
+        {uploads.lastUploadAt === null ? (
+          t('never')
+        ) : (
+          <>
+            <div>{t('none')}</div>
+            <div className="whitespace-nowrap">
+              {t('last', { date: format.dateTime(uploads.lastUploadAt) })}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+  const pending = uploading + processing;
+  const share = (n: number) => `${(n / total) * 100}%`;
+  const olderBacklog =
+    uploads.pendingSince !== null && Date.parse(uploads.pendingSince) < now - DAY_MS_24H;
+  return (
+    <div className="min-w-44 space-y-1.5">
+      <div className="flex items-center gap-1.5 text-sm whitespace-nowrap tabular-nums">
+        {pending > 0 ? (
+          <Loader2Icon className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
+        ) : failed === 0 ? (
+          <CircleCheckIcon className="size-3.5 shrink-0 text-emerald-600" aria-hidden />
+        ) : null}
+        <span className="font-medium">
+          {pending > 0 ? t('progress', { ready, total }) : t('done', { ready, total })}
+        </span>
+      </div>
+      <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div className="h-full bg-emerald-500" style={{ width: share(ready) }} />
+        <div className="h-full bg-amber-500" style={{ width: share(processing) }} />
+        <div className="h-full bg-sky-500" style={{ width: share(uploading) }} />
+        <div className="h-full bg-destructive" style={{ width: share(failed) }} />
+      </div>
+      <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs whitespace-nowrap tabular-nums">
+        {processing > 0 ? (
+          <span className="text-amber-600 dark:text-amber-400">
+            {t('processing', { count: processing })}
+          </span>
+        ) : null}
+        {uploading > 0 ? (
+          <span className="text-sky-600 dark:text-sky-400">
+            {t('uploading', { count: uploading })}
+          </span>
+        ) : null}
+        {failed > 0 ? (
+          <span className="text-destructive">{t('failed', { count: failed })}</span>
+        ) : null}
+        <span className="text-muted-foreground">
+          {olderBacklog && uploads.pendingSince !== null
+            ? t('windowSince', { date: format.dateTime(uploads.pendingSince) })
+            : t('window')}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /** The users list: one row per account with its actions menu. */
 export function UsersTable({
   users,
@@ -187,10 +307,10 @@ export function UsersTable({
               {t('columns.status')}
             </th>
             <th scope="col" className="px-4 py-3 text-right font-medium">
-              {t('columns.storage')}
-            </th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">
               {t('columns.photos')}
+            </th>
+            <th scope="col" className="px-4 py-3 font-medium">
+              {t('columns.uploads')}
             </th>
             <th scope="col" className="px-4 py-3 font-medium">
               {t('columns.lastSignIn')}
@@ -272,15 +392,15 @@ export function UsersTable({
                     {locked ? <Badge tone="warning">{t('locked')}</Badge> : null}
                   </div>
                 </td>
-                <td
-                  className="px-4 py-3 text-right whitespace-nowrap tabular-nums"
-                  title={user.usedBytes !== null ? format.bytes(user.usedBytes) : undefined}
-                >
-                  {user.usedBytes !== null ? format.gigabytes(user.usedBytes) : tc('none')}
+                <td className="px-4 py-3 text-right">
+                  <PhotosCell user={user} pkg={packageState?.pkg ?? null} />
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums">
-                  {user.photoCount !== null ? format.count(user.photoCount) : tc('none')}
-                  {packageState !== null ? <PhotosUsedBar pkg={packageState.pkg} /> : null}
+                <td className="px-4 py-3">
+                  {user.uploads != null ? (
+                    <UploadsCell uploads={user.uploads} now={now} />
+                  ) : (
+                    tc('none')
+                  )}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                   {user.lastSignInAt !== null ? format.dateTime(user.lastSignInAt) : t('never')}

@@ -69,6 +69,42 @@ const paidCash = qb
   .where(eq(cashPayments.photographerId, users.id))
   .as('paid_cash');
 
+/**
+ * adminUserSchema.uploads: where the recent-uploads window starts, 24 hours ago or the oldest file
+ * still uploading or processing when that is older (LEAST ignores the NULL of "none pending").
+ * Served by files_trash_idx (owner_id, deleted_at, id).
+ */
+const pendingSince = sql`(select min(pending.created_at) from files pending
+    where pending.owner_id = ${users.id}
+      and pending.deleted_at is null
+      and pending.status in ('uploading', 'processing'))`;
+const uploadsSince = sql`least(now() - interval '24 hours', ${pendingSince})`;
+const recentUploads = qb
+  .select({
+    uploadsTotal: sql<number>`count(*)::int`.as('uploads_total'),
+    uploadsReady: sql<number>`(count(*) filter (where ${files.status} = 'ready'))::int`.as(
+      'uploads_ready',
+    ),
+    uploadsUploading: sql<number>`(count(*) filter (where ${files.status} = 'uploading'))::int`.as(
+      'uploads_uploading',
+    ),
+    uploadsProcessing: sql<number>`(count(*) filter (where ${files.status} = 'processing'))::int`.as(
+      'uploads_processing',
+    ),
+    uploadsFailed: sql<number>`(count(*) filter (where ${files.status} = 'failed'))::int`.as(
+      'uploads_failed',
+    ),
+  })
+  .from(files)
+  .where(
+    and(
+      eq(files.ownerId, users.id),
+      sql`${files.deletedAt} is null`,
+      sql`${files.createdAt} >= ${uploadsSince}`,
+    ),
+  )
+  .as('recent_uploads');
+
 const userColumns = {
   id: users.id,
   email: users.email,
@@ -95,6 +131,17 @@ const userColumns = {
       and ${files.status} in ('processing', 'ready')
       and ${files.mime} like 'image/%'
   )`,
+  // adminUserSchema.uploads, as epoch milliseconds (no driver date parsing to depend on).
+  pendingSinceMs: sql<number | null>`(extract(epoch from ${pendingSince}) * 1000)::float8`,
+  lastUploadMs: sql<number | null>`(
+    select (extract(epoch from max(latest.created_at)) * 1000)::float8 from files latest
+    where latest.owner_id = ${users.id} and latest.deleted_at is null
+  )`,
+  uploadsTotal: recentUploads.uploadsTotal,
+  uploadsReady: recentUploads.uploadsReady,
+  uploadsUploading: recentUploads.uploadsUploading,
+  uploadsProcessing: recentUploads.uploadsProcessing,
+  uploadsFailed: recentUploads.uploadsFailed,
   // ADR 0026: the package (no photographer_packages row = unlimited).
   packageCode: packages.code,
   packageName: packages.name,
@@ -117,7 +164,22 @@ function selectUsers(q: Queryable) {
     .leftJoin(photographerPackages, eq(photographerPackages.photographerId, users.id))
     .leftJoin(packages, eq(packages.id, photographerPackages.packageId))
     .leftJoinLateral(paidOrders, sql`true`)
-    .leftJoinLateral(paidCash, sql`true`);
+    .leftJoinLateral(paidCash, sql`true`)
+    .leftJoinLateral(recentUploads, sql`true`);
+}
+
+/** adminUserSchema.uploads of a photographer's row. */
+function uploadsOf(row: UserRow): AdminUser['uploads'] {
+  const iso = (ms: number | null) => (ms === null ? null : new Date(Number(ms)).toISOString());
+  return {
+    pendingSince: iso(row.pendingSinceMs),
+    total: Number(row.uploadsTotal ?? 0),
+    ready: Number(row.uploadsReady ?? 0),
+    uploading: Number(row.uploadsUploading ?? 0),
+    processing: Number(row.uploadsProcessing ?? 0),
+    failed: Number(row.uploadsFailed ?? 0),
+    lastUploadAt: iso(row.lastUploadMs),
+  };
 }
 
 type UserRow = Awaited<ReturnType<typeof selectUsers>>[number];
@@ -178,6 +240,7 @@ function toAdminUser(row: UserRow, now: Date): AdminUser {
     lastSignInAt: row.lastSignInAt?.toISOString() ?? null,
     usedBytes: accountRole === 'photographer' ? (row.usedBytes ?? 0) : null,
     photoCount: accountRole === 'photographer' ? Number(row.photoCount) : null,
+    uploads: accountRole === 'photographer' ? uploadsOf(row) : null,
     // Only ShotX admins (`admin:` subjects, admin_credentials) enrol TOTP here; Cognito admins
     // have MFA in their pool and no credentials row.
     totpEnrolled:

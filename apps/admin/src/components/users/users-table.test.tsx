@@ -59,8 +59,8 @@ describe('UsersTable', () => {
       'แพ็กเกจ',
       'บทบาท',
       'สถานะ',
-      'พื้นที่ที่ใช้',
-      'จำนวนรูป',
+      'รูปและพื้นที่',
+      'การอัปโหลด',
       'เข้าสู่ระบบล่าสุด',
       'ยอดชำระ',
       'จัดการ',
@@ -70,7 +70,7 @@ describe('UsersTable', () => {
     expect(p.getByText('ตากล้อง')).toBeInTheDocument();
     expect(p.getByText('ใช้งานอยู่')).toBeInTheDocument();
     expect(p.getByText('รหัสชั่วคราว')).toBeInTheDocument();
-    expect(p.getByText('2.5 GB')).toBeInTheDocument();
+    expect(p.getByText('ใช้พื้นที่ 2.5 GB')).toBeInTheDocument();
     expect(p.getByText('1,234')).toBeInTheDocument();
     expect(p.getByText(/9 พ\.ย\. 2569/)).toBeInTheDocument();
 
@@ -87,6 +87,97 @@ describe('UsersTable', () => {
     expect(me.getByText('คุณ')).toBeInTheDocument();
     // Admins have no storage, photos, package or payments.
     expect(me.getAllByText('–')).toHaveLength(4);
+  });
+
+  it('shows photos used of the limit with storage underneath, and where recent uploads are', () => {
+    const pkg = {
+      code: 'd30',
+      name: '30 Days',
+      startsAt: '2026-11-09T00:00:00.000Z',
+      expiresAt: '2026-12-09T00:00:00.000Z',
+      photoLimit: 10_000,
+      photosUsed: 4_500,
+      expired: false,
+    };
+    const busy = makeUser({
+      email: 'busy@example.com',
+      usedBytes: 13 * GB,
+      package: pkg,
+      uploads: {
+        pendingSince: '2026-11-09T23:00:00.000Z',
+        total: 60,
+        ready: 30,
+        uploading: 5,
+        processing: 23,
+        failed: 2,
+        lastUploadAt: '2026-11-09T23:50:00.000Z',
+      },
+    });
+    const done = makeUser({
+      email: 'done@example.com',
+      uploads: {
+        pendingSince: null,
+        total: 60,
+        ready: 60,
+        uploading: 0,
+        processing: 0,
+        failed: 0,
+        lastUploadAt: '2026-11-09T20:00:00.000Z',
+      },
+    });
+    const quiet = makeUser({
+      email: 'quiet@example.com',
+      uploads: {
+        pendingSince: null,
+        total: 0,
+        ready: 0,
+        uploading: 0,
+        processing: 0,
+        failed: 0,
+        lastUploadAt: '2026-11-01T03:00:00.000Z',
+      },
+    });
+    // A backlog older than 24 hours says since when.
+    const stuck = makeUser({
+      email: 'stuck@example.com',
+      uploads: {
+        pendingSince: '2026-11-07T03:00:00.000Z',
+        total: 900,
+        ready: 100,
+        uploading: 0,
+        processing: 800,
+        failed: 0,
+        lastUploadAt: '2026-11-07T04:00:00.000Z',
+      },
+    });
+    renderWithProviders(
+      <UsersTable
+        users={[busy, done, quiet, stuck, self]}
+        currentAdminId={SELF_ID}
+        now={Date.parse('2026-11-10T00:00:00Z')}
+        onAction={vi.fn()}
+      />,
+      { fetch: vi.fn() },
+    );
+    const b = within(rowOf('busy@example.com'));
+    expect(b.getByText('4,500')).toBeInTheDocument();
+    expect(b.getByText('/ 10,000')).toBeInTheDocument();
+    expect(b.getByText('ใช้พื้นที่ 13 GB')).toBeInTheDocument();
+    expect(b.getByText('พร้อมแล้ว 30/60')).toBeInTheDocument();
+    expect(b.getByText('รอประมวลผล 23')).toBeInTheDocument();
+    expect(b.getByText('กำลังอัป 5')).toBeInTheDocument();
+    expect(b.getByText('ไม่สำเร็จ 2')).toBeInTheDocument();
+    expect(b.getByText('ใน 24 ชม.')).toBeInTheDocument();
+
+    const d = within(rowOf('done@example.com'));
+    expect(d.getByText('ครบ 60/60')).toBeInTheDocument();
+    expect(d.queryByText(/รอประมวลผล/)).toBeNull();
+
+    const q = within(rowOf('quiet@example.com'));
+    expect(q.getByText('ไม่มีอัปโหลดใน 24 ชม.')).toBeInTheDocument();
+    expect(q.getByText(/^ล่าสุด 1 พ\.ย\. 2569/)).toBeInTheDocument();
+
+    expect(within(rowOf('stuck@example.com')).getByText(/^ตั้งแต่ 7 พ\.ย\. 2569/)).toBeInTheDocument();
   });
 
   it('shows the package, its expiry and photos used, unlimited without one, and self sign-ups', () => {

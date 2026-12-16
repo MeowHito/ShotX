@@ -38,8 +38,18 @@ export function useUsersList(filters: UserFilters) {
       return api.call(ADMIN_ROUTES.listUsers, { query, signal });
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    // While someone's uploads are still being sent or processed, keep the counts moving.
+    refetchInterval: (query) =>
+      query.state.data?.pages.some((page) =>
+        page.items.some((u) => (u.uploads?.uploading ?? 0) + (u.uploads?.processing ?? 0) > 0),
+      )
+        ? UPLOADS_REFRESH_MS
+        : false,
   });
 }
+
+/** How often the users list refreshes while uploads are pending. */
+export const UPLOADS_REFRESH_MS = 15_000;
 
 /** GET /admin/users/:id. */
 export function useUser(id: string) {

@@ -125,9 +125,9 @@ describe('admin language switcher', () => {
       <UsersTable users={[user]} currentAdminId={null} now={0} onAction={vi.fn()} />,
       { fetch: vi.fn(), locale: 'en' },
     );
-    expect(screen.getByRole('columnheader', { name: 'Storage used' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Photos & storage' })).toBeInTheDocument();
     expect(screen.getByText('Photographer')).toBeInTheDocument();
-    expect(screen.getByText('1,235 GB')).toHaveAttribute('title', '1,325,534,281,728 B');
+    expect(screen.getByText('1,235 GB used')).toHaveAttribute('title', '1,325,534,281,728 B');
     // 17:30 UTC on 9 Nov is 00:30 on 10 Nov in Bangkok; en-GB, not the Buddhist calendar.
     expect(screen.getByText('10 Nov 2026, 00:30')).toBeInTheDocument();
     view.unmount();

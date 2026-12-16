@@ -447,11 +447,33 @@ for (const backend of DATABASE_BACKENDS) {
           (await h.admin(boss.token, 'GET', apiPath(A.getUser, { id: p.id }))).body,
         );
         expect(got.photoCount).toBe(3);
+        // Recent uploads: everything not trashed, videos too, by how far each got.
+        expect(got.uploads).toMatchObject({
+          total: 6,
+          ready: 3,
+          uploading: 1,
+          processing: 1,
+          failed: 1,
+        });
+        expect(got.uploads?.lastUploadAt).not.toBeNull();
         const list = listAdminUsersResponseSchema.parse(
           (await h.admin(boss.token, 'GET', `${apiPath(A.listUsers)}?limit=200`)).body,
         );
         expect(list.items.find((u) => u.id === p.id)?.photoCount).toBe(3);
         expect(list.items.find((u) => u.id === boss.id)?.photoCount).toBeNull();
+        expect(list.items.find((u) => u.id === boss.id)?.uploads).toBeNull();
+        // A file still processing keeps the window open past 24 hours.
+        const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000);
+        await insertReadyFile(api.db, p.id, {
+          name: 'slow.jpg',
+          status: 'processing',
+          createdAt: twoDaysAgo,
+        });
+        const later = adminUserSchema.parse(
+          (await h.admin(boss.token, 'GET', apiPath(A.getUser, { id: p.id }))).body,
+        );
+        expect(later.uploads).toMatchObject({ total: 7, processing: 2 });
+        expect(later.uploads?.pendingSince).toBe(twoDaysAgo.toISOString());
       });
 
       it('lists and gets accounts (never viewers), with filters and cursor pages', async () => {
