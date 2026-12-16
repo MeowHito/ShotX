@@ -562,6 +562,23 @@ describe('upload completion with QUEUE_BACKEND=bullmq (R2: no bucket notificatio
     expect(api.queue.messages('media')).toHaveLength(1);
   });
 
+  it("sends each photo at the photographer's own backlog priority, so accounts take turns", async () => {
+    const busy = await api.photographer();
+    const quiet = await api.photographer();
+    const first = await upload(busy);
+    const second = await upload(busy);
+    const other = await upload(quiet);
+    const before = api.queue.options('media').length;
+    expect((await first.complete()).status).toBe(200);
+    expect((await second.complete()).status).toBe(200);
+    expect((await other.complete()).status).toBe(200);
+    expect(api.queue.options('media').slice(before)).toEqual([
+      { priority: 1 },
+      { priority: 2 },
+      { priority: 1 },
+    ]);
+  });
+
   it('logs a failed enqueue and still completes (media.sweep re-sends)', async () => {
     const me = await api.photographer();
     const { fileId, complete } = await upload(me);

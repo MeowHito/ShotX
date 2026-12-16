@@ -37,6 +37,7 @@ import {
   uploadGate,
 } from '../drive/account';
 import { insertFolder, liveFolder, newId } from '../drive/folders';
+import { mediaBacklogPriority } from '../drive/media-backlog';
 import {
   assertPackageAllowsUpload,
   returnPackagePhotos,
@@ -649,8 +650,12 @@ export class UploadService {
     return { file: this.mapper.toDriveFile(current) };
   }
 
-  /** Sends `original.completed`; failures are logged only (ids, never the key: it holds the name). */
+  /**
+   * Sends `original.completed` at the photographer's backlog priority (mediaBacklogPriority);
+   * failures are logged only (ids, never the key: it holds the name).
+   */
   private async startMedia(file: DriveFileRow): Promise<void> {
+    const priority = await mediaBacklogPriority(this.db, file.ownerId);
     try {
       await this.queue.send(
         'media',
@@ -659,6 +664,7 @@ export class UploadService {
           photographerId: file.ownerId,
           key: file.s3Key,
         }),
+        { priority },
       );
     } catch (error) {
       this.events.warn('media.enqueue_failed', {

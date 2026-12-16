@@ -1,7 +1,7 @@
 import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { type AwsConfig, serializeQueueMessage } from '@shotx/shared';
 import type { ApiQueue, ApiSqsQueue } from '../config';
-import type { QueueMessageInput, QueueSender } from '../tokens';
+import type { QueueMessageInput, QueueSender, QueueSendOptions } from '../tokens';
 import { withEnqueueTimeout } from './enqueue-timeout';
 
 /** SQS client for the API's queues (LocalStack in local runs through AWS_ENDPOINT_URL). */
@@ -43,15 +43,24 @@ export class SqsQueueSender implements QueueSender {
  * `delegate` sends through a real sender instead (e.g. BullMQ on an unreachable Redis).
  */
 export class MemoryQueueSender implements QueueSender {
-  readonly sent: { queue: ApiQueue; body: string }[] = [];
+  readonly sent: { queue: ApiQueue; body: string; options?: QueueSendOptions }[] = [];
   failing = false;
   delegate: QueueSender | null = null;
 
-  send<Q extends ApiQueue>(queue: Q, message: QueueMessageInput<Q>): Promise<void> {
-    if (this.delegate !== null) return this.delegate.send(queue, message);
+  send<Q extends ApiQueue>(
+    queue: Q,
+    message: QueueMessageInput<Q>,
+    options?: QueueSendOptions,
+  ): Promise<void> {
+    if (this.delegate !== null) return this.delegate.send(queue, message, options);
     if (this.failing) return Promise.reject(new Error('SQS unavailable'));
-    this.sent.push({ queue, body: serializeQueueMessage(queue, message) });
+    this.sent.push({ queue, body: serializeQueueMessage(queue, message), options });
     return Promise.resolve();
+  }
+
+  /** The options each message to `queue` was sent with, in order. */
+  options(queue: ApiQueue): (QueueSendOptions | undefined)[] {
+    return this.sent.filter((m) => m.queue === queue).map((m) => m.options);
   }
 
   messages(queue: ApiQueue): unknown[] {

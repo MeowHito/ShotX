@@ -202,7 +202,20 @@ export interface KeyValueStore {
 /** A message body as serializeQueueMessage accepts it. */
 export type QueueMessageInput<Q extends ApiQueue> = z.input<(typeof QUEUE_MESSAGE_SCHEMAS)[Q]>;
 
+/** Per-message hints a backend may ignore (SQS does). */
+export interface QueueSendOptions {
+  /**
+   * Media on BullMQ: the job's priority (1 runs first). The api passes the photographer's own
+   * media backlog so one account's thousands of photos don't hold up everyone else's (fair share).
+   */
+  priority?: number;
+}
+
 /** Sends validated messages to the API's queues (serializeQueueMessage): SQS or BullMQ. */
 export interface QueueSender {
-  send<Q extends ApiQueue>(queue: Q, message: QueueMessageInput<Q>): Promise<void>;
+  send<Q extends ApiQueue>(
+    queue: Q,
+    message: QueueMessageInput<Q>,
+    options?: QueueSendOptions,
+  ): Promise<void>;
 }

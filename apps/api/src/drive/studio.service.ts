@@ -66,6 +66,7 @@ import {
 import { currentSubscription, reserveQuotaBytes, storageCounters, uploadGate } from './account';
 import { listingOrder } from './drive.service';
 import { ancestorsOf, liveFolder, newId, pathFolderIds } from './folders';
+import { mediaBacklogPriority } from './media-backlog';
 import { DriveFileMapper, toDriveFolder } from './media-urls';
 import { withFreeName } from './names';
 
@@ -293,6 +294,7 @@ export class StudioService {
    */
   private async startCopy(file: DriveFileRow, sourceFileId: string): Promise<void> {
     if (!apiSendsMediaJobs(this.config)) return;
+    const priority = await mediaBacklogPriority(this.db, file.ownerId);
     try {
       await this.queue.send(
         'media',
@@ -302,6 +304,7 @@ export class StudioService {
           sourceFileId,
           photographerId: file.ownerId,
         }),
+        { priority },
       );
     } catch (error) {
       this.events.warn('media.enqueue_failed', {

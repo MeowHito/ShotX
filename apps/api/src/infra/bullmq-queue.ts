@@ -11,7 +11,7 @@ import {
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { ApiQueue } from '../config';
-import type { QueueMessageInput, QueueSender } from '../tokens';
+import type { QueueMessageInput, QueueSender, QueueSendOptions } from '../tokens';
 import { withEnqueueTimeout } from './enqueue-timeout';
 
 /**
@@ -64,15 +64,27 @@ export function bullMqQueue(
   return new Queue(name, { ...bullMqQueueOptions(settings, prefix), connection });
 }
 
+/** BullMQ's largest priority. */
+export const MAX_JOB_PRIORITY = 2_097_152;
+
 /**
  * BullMQ takes jobs without a priority before prioritized ones. A photographer's design image
  * (one job, someone waiting in the editor) must not wait behind an event's thousands of photos
- * in the media queue (owner, 2026-11-13: it waited 7 minutes), so every other media job gets
- * priority 1 and `design.asset` none. Other queues: no priority.
+ * in the media queue (owner, 2026-11-13: it waited 7 minutes), so every other media job gets a
+ * priority and `design.asset` none. That priority is the requested one (the photographer's own
+ * backlog, 1 when none is given), clamped to 1..MAX_JOB_PRIORITY: lower runs first and equal
+ * priorities run in order, so two accounts' photos take turns instead of one waiting behind the
+ * other's thousands (owner, 2026-12-16: 62 photos waited behind 2,265). Other queues: none.
  */
-export function mediaJobPriority(queue: ApiQueue, message: object): { priority?: number } {
+export function mediaJobPriority(
+  queue: ApiQueue,
+  message: object,
+  requested?: number,
+): { priority?: number } {
   if (queue !== 'media') return {};
-  return 'kind' in message && message.kind === 'design.asset' ? {} : { priority: 1 };
+  if ('kind' in message && message.kind === 'design.asset') return {};
+  const wanted = requested !== undefined && Number.isFinite(requested) ? Math.floor(requested) : 1;
+  return { priority: Math.min(MAX_JOB_PRIORITY, Math.max(1, wanted)) };
 }
 
 export interface BullMqSenderConfig {
@@ -102,14 +114,18 @@ export class BullMqQueueSender implements QueueSender {
     this.queues = { media: queue('media'), faces: queue('faces'), zip: queue('zip') };
   }
 
-  async send<Q extends ApiQueue>(queue: Q, message: QueueMessageInput<Q>): Promise<void> {
+  async send<Q extends ApiQueue>(
+    queue: Q,
+    message: QueueMessageInput<Q>,
+    sendOptions?: QueueSendOptions,
+  ): Promise<void> {
     const body = serializeQueueMessage(queue, message);
     const parsed = parseQueueMessage(queue, body);
     const name = queueJobName(queue, parsed);
     const target = this.queues[queue];
     const options = {
       ...bullMqJobOptions(this.config.queues[queue]),
-      ...mediaJobPriority(queue, parsed),
+      ...mediaJobPriority(queue, parsed, sendOptions?.priority),
     };
     await withEnqueueTimeout(queue, this.config.enqueueTimeoutMs, () =>
       target.add(name, body, options),
