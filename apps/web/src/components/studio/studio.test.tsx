@@ -191,7 +191,7 @@ describe('share management', () => {
 
     await choose(folder.name, th.itemMenu.share, th.itemMenu.createShare);
     const reopened = await screen.findByRole('dialog', { name: `แชร์ “${folder.name}”` });
-    expect(await within(reopened).findByText(share?.url ?? '')).toBeInTheDocument();
+    expect(await within(reopened).findByText(decodeURI(share?.url ?? ''))).toBeInTheDocument();
     expect(within(reopened).getByText(/มีรหัสผ่าน/)).toBeInTheDocument();
     await userEvent.click(within(reopened).getByRole('button', { name: th.shares.copy }));
     expect(writeText).toHaveBeenCalledWith(share?.url);
@@ -247,7 +247,8 @@ describe('share management', () => {
     });
     const list = renderWithProviders(<SharesList />, { api });
     const items = await screen.findByRole('list', { name: th.shares.listLabel });
-    expect(within(items).getByText(created.url)).toBeInTheDocument();
+    // The list shows the link as people read it (Thai as Thai); copying keeps the escaped URL.
+    expect(within(items).getByText(decodeURI(created.url))).toBeInTheDocument();
     expect(within(items).getByRole('link', { name: th.shares.stats })).toHaveAttribute(
       'href',
       `/studio/shares/${created.id}`,
