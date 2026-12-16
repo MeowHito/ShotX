@@ -20,6 +20,7 @@ import { useState } from 'react';
 import { shareHref } from '@/components/drive/paths';
 import { ClientError } from '@/lib/errors/messages';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
+import { readableUrl } from '@/lib/share/readable-url';
 import { useRevokeShare } from '@/lib/studio/queries';
 
 async function copyText(text: string): Promise<void> {
@@ -128,7 +129,7 @@ export function ShareRow({
       </div>
       <p className="flex items-center gap-1.5 text-sm break-all text-muted-foreground">
         <LinkIcon className="size-3.5 shrink-0" aria-hidden />
-        {share.url}
+        {readableUrl(share.url)}
       </p>
       {flags.length > 0 ? (
         <p className="text-xs text-muted-foreground">{flags.join(' · ')}</p>

@@ -27,6 +27,7 @@ import { LinkDisplayPicker } from '@/components/shares/link-display-picker';
 import { ShareForm } from '@/components/shares/share-form';
 import { SavedToast } from '@/components/studio/saved-toast';
 import { useCreateEventLink } from '@/lib/drive/event-link';
+import { readableUrl } from '@/lib/share/readable-url';
 import { useRenameItem } from '@/lib/drive/queries';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
 import { useMe, useShares, useUpdateShare } from '@/lib/studio/queries';
@@ -44,7 +45,9 @@ export function eventLink(shares: readonly OwnerShare[]): OwnerShare | null {
  * publish / unpublish (the same link either way), the link settings, the page design (changed in
  * place, ADR 0019) and the event screen. An event without a
  * link gets one made with the default settings as soon as the editor opens (no "create link"
- * button); a new event already has it (NewMenu).
+ * button); a new event already has it (NewMenu). The name's save button sits at the bottom right
+ * of the screen and a save pops up "saved" (owner 2026-12-16). Every column is
+ * `minmax(0,1fr)`, so a long link is cut with an ellipsis instead of widening the page.
  */
 export function EventDialog({
   folder,
@@ -63,72 +66,112 @@ export function EventDialog({
         <DialogContent
           closeLabel={t('common.close')}
           aria-describedby={undefined}
-          className="inset-0 max-h-none grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none bg-sidebar p-0 pb-0 sm:inset-0 sm:top-0 sm:left-0 sm:max-w-none sm:translate-x-0 sm:translate-y-0 sm:rounded-none sm:pb-0"
+          className="inset-0 max-h-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-none bg-sidebar p-0 pb-0 sm:inset-0 sm:top-0 sm:left-0 sm:max-w-none sm:translate-x-0 sm:translate-y-0 sm:rounded-none sm:pb-0"
         >
-          <DialogHeader className="border-b bg-background px-4 py-3.5 pr-14 sm:px-8">
-            <div className="mx-auto flex w-full max-w-3xl min-w-0 items-baseline gap-3">
-              <DialogTitle className="shrink-0">{t('event.dialog.title')}</DialogTitle>
-              <span className="truncate text-sm text-muted-foreground">{folder.name}</span>
-            </div>
-          </DialogHeader>
-          <div className="overflow-y-auto">
-            <div className="mx-auto grid w-full max-w-3xl gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:gap-6 sm:p-8">
-              <Panel>
-                <div className="grid gap-6">
-                  <DetailsSection key={folder.id} folder={folder} />
-                  <div className="border-t pt-6">
-                    <EventCoverSection folder={folder} />
-                  </div>
-                </div>
-              </Panel>
-              <LinkSection folder={folder} onPublishedChange={onPublishedChange} />
-            </div>
-          </div>
+          <EventEditor folder={folder} onPublishedChange={onPublishedChange} />
         </DialogContent>
       ) : null}
     </Dialog>
   );
 }
 
+function EventEditor({
+  folder,
+  onPublishedChange,
+}: {
+  folder: DriveFolder;
+  onPublishedChange?: (published: boolean, name: string) => void;
+}) {
+  const t = useTranslations();
+  const formId = useId();
+  const rename = useRenameItem();
+  return (
+    <>
+      <DialogHeader className="min-w-0 border-b bg-background px-4 py-3.5 pr-14 sm:px-8">
+        <div className="mx-auto flex w-full max-w-3xl min-w-0 items-baseline gap-3">
+          <DialogTitle className="shrink-0">{t('event.dialog.title')}</DialogTitle>
+          <span className="truncate text-sm text-muted-foreground">{folder.name}</span>
+        </div>
+      </DialogHeader>
+      <div className="min-w-0 overflow-x-hidden overflow-y-auto">
+        <div className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:gap-6 sm:p-8">
+          <Panel>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+              <DetailsSection key={folder.id} folder={folder} formId={formId} rename={rename} />
+              <div className="border-t pt-6">
+                <EventCoverSection folder={folder} />
+              </div>
+            </div>
+          </Panel>
+          <LinkSection folder={folder} onPublishedChange={onPublishedChange} />
+        </div>
+      </div>
+      <div className="flex justify-end border-t bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
+        <Button type="submit" form={formId} disabled={rename.isPending}>
+          {rename.isPending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
+          {t('event.dialog.save')}
+        </Button>
+      </div>
+    </>
+  );
+}
+
 /** One card of the editor. */
 function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-2xl border bg-background p-4 shadow-card sm:p-6 ${className ?? ''}`}>
+    <div
+      className={`min-w-0 rounded-2xl border bg-background p-4 shadow-card sm:p-6 ${className ?? ''}`}
+    >
       {children}
     </div>
   );
 }
 
-function DetailsSection({ folder }: { folder: DriveFolder }) {
+/** The event's name. Its save button is the editor's bottom bar (`form={formId}`). */
+function DetailsSection({
+  folder,
+  formId,
+  rename,
+}: {
+  folder: DriveFolder;
+  formId: string;
+  rename: ReturnType<typeof useRenameItem>;
+}) {
   const td = useTranslations('event.dialog');
   const tv = useTranslations('validation');
   const describe = useErrorMessage();
   const id = useId();
-  const rename = useRenameItem();
   const [name, setName] = useState(folder.name);
-  const [message, setMessage] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
-  const busy = rename.isPending;
+  const [error, setError] = useState<string | null>(null);
+  /** The "saved" popup, keyed so each save pops again. */
+  const [savedAt, setSavedAt] = useState<number | null>(null);
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (rename.isPending) return;
     const parsed = driveNameSchema.safeParse(name);
     if (!parsed.success) {
-      setMessage({ kind: 'error', text: tv('invalidName') });
+      setError(tv('invalidName'));
       return;
     }
-    setMessage(null);
+    setError(null);
     try {
       if (parsed.data !== folder.name) {
         await rename.mutateAsync({ item: { kind: 'folder', id: folder.id }, name: parsed.data });
       }
-      setMessage({ kind: 'info', text: td('saved') });
+      setSavedAt(Date.now());
     } catch (err) {
-      setMessage({ kind: 'error', text: describe(err) });
+      setError(describe(err));
     }
   }
 
   return (
-    <form onSubmit={(e) => void save(e)} className="grid gap-4" noValidate>
+    <form
+      id={formId}
+      onSubmit={(e) => void save(e)}
+      className="grid grid-cols-[minmax(0,1fr)] gap-4"
+      noValidate
+    >
       <h3 className="text-sm font-semibold">{td('details')}</h3>
       <div className="grid gap-2">
         <Label htmlFor={`${id}-name`}>{td('name')}</Label>
@@ -139,16 +182,14 @@ function DetailsSection({ folder }: { folder: DriveFolder }) {
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      {message !== null ? (
-        <Alert variant={message.kind === 'error' ? 'destructive' : 'default'} role="status">
-          {message.text}
+      {error !== null ? (
+        <Alert variant="destructive" role="status">
+          {error}
         </Alert>
       ) : null}
-      <div className="flex justify-end">
-        <Button type="submit" disabled={busy}>
-          {td('save')}
-        </Button>
-      </div>
+      {savedAt !== null ? (
+        <SavedToast key={savedAt} title={td('saved')} onDone={() => setSavedAt(null)} />
+      ) : null}
     </form>
   );
 }
@@ -216,9 +257,9 @@ function LinkSection({
   }
 
   return (
-    <div className="grid min-w-0 gap-4 sm:gap-6">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 sm:gap-6">
       <Panel>
-        <section className="grid gap-4">
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">{te('dialog.link')}</h3>
             {/* The listing's status until the shares arrive, then the share's own. */}
@@ -247,12 +288,13 @@ function LinkSection({
             </Alert>
           ) : null}
           {link !== null ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-sidebar p-2 pl-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border bg-sidebar p-2 pl-3">
+              {/* Thai shown as Thai; the copy button copies the escaped URL every app links. */}
               <span
-                className="min-w-0 flex-1 truncate font-mono text-sm select-all"
-                title={link.url}
+                className="min-w-0 flex-1 basis-48 truncate text-sm select-all"
+                title={readableUrl(link.url)}
               >
-                {link.url}
+                {readableUrl(link.url)}
               </span>
               <Button size="sm" variant="ghost" onClick={() => void copy(link.url)}>
                 {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
@@ -291,7 +333,7 @@ function LinkSection({
       {link !== null ? (
         <>
           <Panel>
-            <section className="grid gap-4">
+            <section className="grid grid-cols-[minmax(0,1fr)] gap-4">
               <h3 className="text-sm font-semibold">{te('dialog.settings')}</h3>
               <ShareForm
                 key={`${link.id}-${shares.dataUpdatedAt}`}
@@ -309,13 +351,13 @@ function LinkSection({
             </section>
           </Panel>
           <Panel>
-            <section className="grid gap-3">
+            <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
               <h3 className="text-sm font-semibold">{te('dialog.design')}</h3>
               <LinkDesignPicker share={link} />
             </section>
           </Panel>
           <Panel>
-            <section className="grid gap-3">
+            <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
               <h3 className="text-sm font-semibold">{te('dialog.display')}</h3>
               <LinkDisplayPicker share={link} />
             </section>

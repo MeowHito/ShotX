@@ -13,6 +13,7 @@ import { CopyIcon, DownloadIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState } from 'react';
+import { readableUrl } from '@/lib/share/readable-url';
 import { copyToClipboard } from '@/lib/studio/clipboard';
 
 /** One event's link as a QR code (ADR 0016). */
@@ -56,7 +57,7 @@ export function QrDialog({
         <DialogContent closeLabel={t('common.close')} className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('event.qrFor', { name: target.name })}</DialogTitle>
-            <DialogDescription className="break-all">{target.url}</DialogDescription>
+            <DialogDescription className="break-all">{readableUrl(target.url)}</DialogDescription>
           </DialogHeader>
           <QrBody target={target} />
         </DialogContent>

@@ -132,7 +132,8 @@ describe('events (ADR 0016)', () => {
     await user.clear(name);
     await user.type(name, 'Bangkok Run');
     await user.click(within(dialog).getByRole('button', { name: th.event.dialog.save }));
-    expect(await within(dialog).findByText(th.event.dialog.saved)).toBeInTheDocument();
+    // A popup over the editor (rendered into the page body), not a line in the form.
+    expect(await screen.findByText(th.event.dialog.saved)).toBeInTheDocument();
     expect(fake.callsTo(DRIVE_ROUTES.updateFolder).map((c) => c.body)).toEqual([
       { name: 'Bangkok Run' },
     ]);
