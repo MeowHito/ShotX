@@ -51,7 +51,7 @@ export function MoveDialog(props: MoveDialogProps) {
 function EventPicker({ onOpenChange, onMove, title, confirmLabel }: MoveDialogProps) {
   const t = useTranslations();
   const describe = useErrorMessage();
-  const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
+  const [clicked, setSelected] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const listing = useFolderChildren(folderRefFromId(null));
@@ -63,6 +63,9 @@ function EventPicker({ onOpenChange, onMove, title, confirmLabel }: MoveDialogPr
   useEffect(() => {
     if (onlyFolders && hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [onlyFolders, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  // The only event is the choice already.
+  const selected = clicked ?? (folders.length === 1 ? (folders[0] ?? null) : null);
 
   async function use(target: { id: string; name: string }) {
     setBusy(true);

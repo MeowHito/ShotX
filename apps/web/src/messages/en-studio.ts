@@ -1414,6 +1414,7 @@ export const enStudio: StudioMessages = {
     empty: 'This event is empty',
     emptyHint: 'Drag files or folders here, or press “Upload files”.',
     dropHere: 'Drop to upload into this event',
+    dropChoose: 'Drop, then choose the event to upload into',
     loadingMore: 'Loading more…',
     loadError: 'Couldn’t load this folder',
     itemActions: 'Options for {name}',
@@ -1508,6 +1509,11 @@ export const enStudio: StudioMessages = {
   },
   upload: {
     title: 'Uploads',
+    chooseEventTitle: 'Choose the event to upload into',
+    chooseEventFiles:
+      '{count, plural, one {Choose the event for this file} other {Choose the event for these # files}}',
+    chooseEventPick: 'Choose files',
+    chooseEventConfirm: 'Upload to this event',
     summary: '{done, number} of {total, number} files done',
     cancel: 'Cancel upload of {name}',
     retry: 'Retry upload of {name}',

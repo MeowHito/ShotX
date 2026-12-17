@@ -47,6 +47,7 @@ import {
 import { useApiClient } from '@/components/providers';
 import { useMediaQuery, useStudio } from '@/components/studio/studio-context';
 import { useUploads } from '@/components/upload/upload-context';
+import { UploadEventDialog } from '@/components/upload/upload-event-dialog';
 import { ShareDialog, type ShareTargetRef } from '@/components/shares/share-dialog';
 import {
   type CopyResult,
@@ -74,7 +75,7 @@ import {
   shouldIgnoreKey,
 } from '@/lib/studio/shortcuts';
 import { useLayoutPreference } from '@/lib/studio/view-preference';
-import { filesFromDataTransfer } from '@/lib/upload/dropped-files';
+import { filesFromDataTransfer, type PickedFile } from '@/lib/upload/dropped-files';
 import { Breadcrumbs } from './breadcrumbs';
 import { DetailsPanel } from './details-panel';
 import { DriveGrid } from './drive-grid';
@@ -181,6 +182,8 @@ export function DriveBrowser({
   const [details, setDetails] = useState<DriveItem | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [dragging, setDragging] = useState(false);
+  // Files dropped on the Events page, waiting for the event to put them in (owner 2026-12-17).
+  const [dropped, setDropped] = useState<PickedFile[] | null>(null);
   const [eventColumns, setEventColumns] = useState(1);
   const [fileColumns, setFileColumns] = useState(1);
   const [focusTarget, setFocusTarget] = useState<{ id: string; token: number } | null>(null);
@@ -516,9 +519,10 @@ export function DriveBrowser({
       setNotice({ kind: 'error', text: t(`usage.blocked.${uploadsBlocked}`) });
       return;
     }
-    void filesFromDataTransfer(event.dataTransfer).then((files) =>
-      uploads.addFiles(files, folderId),
-    );
+    void filesFromDataTransfer(event.dataTransfer).then((files) => {
+      if (folderId !== null) uploads.addFiles(files, folderId);
+      else if (files.length > 0) setDropped(files);
+    });
   }
 
   async function changeCover(coverFolderId: string, fileId: string | null) {
@@ -1226,7 +1230,7 @@ export function DriveBrowser({
         {dragging ? (
           <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-primary/10">
             <p className="rounded-xl bg-background px-6 py-4 font-medium shadow-lg">
-              {t('drive.dropHere')}
+              {t(folderId === null ? 'drive.dropChoose' : 'drive.dropHere')}
             </p>
           </div>
         ) : null}
@@ -1283,6 +1287,11 @@ export function DriveBrowser({
               text: t(published ? 'event.published' : 'event.unpublished', { name }),
             })
           }
+        />
+        <UploadEventDialog
+          open={dropped !== null}
+          onOpenChange={(open) => !open && setDropped(null)}
+          files={dropped ?? []}
         />
         <QrDialog target={qr} onOpenChange={(open) => !open && setQr(null)} />
         <DetailsPanel

@@ -2120,6 +2120,7 @@ export const th = {
     empty: 'อีเวนต์นี้ยังว่างอยู่',
     emptyHint: 'ลากไฟล์หรือโฟลเดอร์มาวางที่นี่ หรือกดปุ่ม “อัปโหลดไฟล์”',
     dropHere: 'ปล่อยเพื่ออัปโหลดมาที่อีเวนต์นี้',
+    dropChoose: 'ปล่อยแล้วเลือกอีเวนต์ที่จะอัปโหลดเข้า',
     loadingMore: 'กำลังโหลดเพิ่ม…',
     loadError: 'โหลดรายการไม่สำเร็จ',
     itemActions: 'ตัวเลือกของ {name}',
@@ -2189,6 +2190,10 @@ export const th = {
   },
   upload: {
     title: 'อัปโหลด',
+    chooseEventTitle: 'เลือกอีเวนต์ที่จะอัปโหลดเข้า',
+    chooseEventFiles: 'เลือกอีเวนต์สำหรับ {count, number} ไฟล์นี้',
+    chooseEventPick: 'เลือกไฟล์',
+    chooseEventConfirm: 'อัปโหลดเข้าอีเวนต์นี้',
     summary: 'เสร็จแล้ว {done, number} จาก {total, number} ไฟล์',
     cancel: 'ยกเลิกการอัปโหลด {name}',
     retry: 'ลองอัปโหลด {name} ใหม่',

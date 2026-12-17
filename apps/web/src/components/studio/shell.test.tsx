@@ -219,13 +219,20 @@ describe('top bar', () => {
     expect(await screen.findByRole('dialog', { name: th.createFolder.title })).toBeInTheDocument();
   });
 
-  it('Shift+U opens the file picker; the help shows ⌘ and ⌥ on a Mac', async () => {
+  it('Shift+U asks for the event and opens the file picker; the help shows ⌘ and ⌥ on a Mac', async () => {
     const user = userEvent.setup();
-    renderShell(new FakeApi(), { nav: MAC });
+    const fake = new FakeApi();
+    fake.addFolder('Event');
+    renderShell(fake, { nav: MAC });
     const picker = screen.getByTestId('upload-files-input');
     const click = vi.spyOn(picker, 'click');
     await user.keyboard('{Shift>}U{/Shift}');
+    const choose = await screen.findByRole('dialog', { name: th.upload.chooseEventTitle });
+    const confirm = within(choose).getByRole('button', { name: th.upload.chooseEventPick });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
     await waitFor(() => expect(click).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await user.keyboard('{Meta>}/{/Meta}');
     const help = await screen.findByRole('dialog', { name: th.shortcuts.title });
     expect(within(help).getByText('⌥⌘E')).toBeInTheDocument();

@@ -1346,6 +1346,7 @@ export const zhStudio: StudioMessages = {
     empty: '此活动是空的',
     emptyHint: '把文件或文件夹拖到这里，或点击“上传文件”。',
     dropHere: '松开即可上传到此活动',
+    dropChoose: '松开后选择要上传到的活动',
     loadingMore: '正在加载更多…',
     loadError: '列表加载失败',
     itemActions: '{name} 的选项',
@@ -1434,6 +1435,10 @@ export const zhStudio: StudioMessages = {
   },
   upload: {
     title: '上传',
+    chooseEventTitle: '选择要上传到的活动',
+    chooseEventFiles: '为这 {count, number} 个文件选择活动',
+    chooseEventPick: '选择文件',
+    chooseEventConfirm: '上传到此活动',
     summary: '已完成 {done, number} / {total, number} 个文件',
     cancel: '取消上传 {name}',
     retry: '重新上传 {name}',

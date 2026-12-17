@@ -1,7 +1,7 @@
 import { DRIVE_ROOT, DRIVE_ROUTES, SHARE_ROUTES, UPLOAD_ROUTES } from '@shotx/shared';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeApi } from '../../../test/fake-api';
 import { apiClientFor, renderWithProviders } from '../../../test/render';
 import { th } from '@/messages/th';
@@ -254,10 +254,67 @@ describe('DriveBrowser', () => {
     expect(await screen.findByText('IMG_0001.jpg', { selector: 'p' })).toBeInTheDocument();
   });
 
+  it('2026-12-17: the upload button on the Events page asks for the event, then opens the picker', async () => {
+    const user = userEvent.setup();
+    const fake = new FakeApi();
+    fake.addFolder('Day 1');
+    const second = fake.addFolder('Day 2');
+    renderDrive(fake);
+    await screen.findByText('Day 2');
+    const input = screen.getByTestId('upload-files-input');
+    const click = vi.spyOn(input, 'click').mockImplementation(() => undefined);
+
+    await user.click(screen.getByRole('button', { name: th.drive.uploadFiles }));
+    const dialog = await screen.findByRole('dialog', { name: th.upload.chooseEventTitle });
+    expect(click).not.toHaveBeenCalled();
+    const confirm = within(dialog).getByRole('button', { name: th.upload.chooseEventPick });
+    expect(confirm).toBeDisabled();
+    await user.click(await within(dialog).findByRole('button', { name: 'Day 2' }));
+    await user.click(confirm);
+    expect(click).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.upload(input, new File([new Uint8Array(10)], 'a.jpg', { type: 'image/jpeg' }));
+    await waitFor(() => expect(fake.callsTo(UPLOAD_ROUTES.init)).toHaveLength(1));
+    expect(fake.callsTo(UPLOAD_ROUTES.init)[0]?.body).toMatchObject({ folderId: second.id });
+  });
+
+  it('2026-12-17: files dropped on the Events page wait for an event; cancelling uploads nothing', async () => {
+    const user = userEvent.setup();
+    const fake = new FakeApi();
+    const only = fake.addFolder('Event');
+    renderDrive(fake);
+    const target = await screen.findByText('Event');
+    const drop = () =>
+      fireEvent.drop(target, {
+        dataTransfer: {
+          types: ['Files'],
+          items: [],
+          files: [new File([new Uint8Array(10)], 'a.jpg', { type: 'image/jpeg' })],
+        },
+      });
+    const title = th.upload.chooseEventFiles.replace('{count, number}', '1');
+
+    drop();
+    let dialog = await screen.findByRole('dialog', { name: title });
+    await user.click(within(dialog).getByRole('button', { name: th.common.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(fake.callsTo(UPLOAD_ROUTES.init)).toHaveLength(0);
+
+    drop();
+    dialog = await screen.findByRole('dialog', { name: title });
+    // The only event is already chosen.
+    const confirm = within(dialog).getByRole('button', { name: th.upload.chooseEventConfirm });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+    await waitFor(() => expect(fake.callsTo(UPLOAD_ROUTES.init)).toHaveLength(1));
+    expect(fake.callsTo(UPLOAD_ROUTES.init)[0]?.body).toMatchObject({ folderId: only.id });
+  });
+
   it('shows the quota error from the API on the upload', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi({ quotaBytes: 2000, usedBytes: 1500 });
-    renderDrive(fake);
+    renderDrive(fake, fake.addFolder('Event').id);
     await screen.findByText(th.drive.empty);
     await act(() =>
       user.upload(screen.getByTestId('upload-files-input'), [

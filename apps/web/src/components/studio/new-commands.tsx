@@ -3,16 +3,19 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { NameDialog } from '@/components/drive/name-dialog';
+import { UploadEventDialog } from '@/components/upload/upload-event-dialog';
 import { useUploadPickers } from '@/components/upload/upload-pickers';
 import { useCreateEventLink } from '@/lib/drive/event-link';
 import { useCreateFolder, useDriveUsage } from '@/lib/drive/queries';
+import type { PickedFile } from '@/lib/upload/dropped-files';
 import { useStudio } from './studio-context';
 
 /**
  * The studio's new-folder and upload commands, into the folder the page shows: a new folder (an
  * event, made with its link), upload files, upload folder. Registers them for the page's buttons
  * (studio.run) and the global shortcuts (⌥C / Alt+C, ⇧U / Shift+U); uploads do nothing while the
- * API blocks them (quota or subscription). No button of its own: the top bar's "+ New" menu was
+ * API blocks them (quota or subscription). On a page without an event (the Events page, recent, …)
+ * uploads ask for the event first (owner 2026-12-17). No button of its own: the top bar's "+ New" menu was
  * removed (owner 2026-12-17), the Events page and a folder's header carry the buttons.
  */
 export function NewCommands() {
@@ -21,15 +24,17 @@ export function NewCommands() {
   const folderId = studio.currentFolderId;
   const usage = useDriveUsage();
   const uploadsBlocked = (usage.data?.uploadsBlockedBy ?? null) !== null;
-  const pickers = useUploadPickers(folderId);
+  // The event to choose first: before a picker opens, or for files already picked.
+  const [choosing, setChoosing] = useState<'files' | 'folder' | PickedFile[] | null>(null);
+  const pickers = useUploadPickers(folderId, setChoosing);
   const createFolder = useCreateFolder();
   const createEventLink = useCreateEventLink();
   const [creating, setCreating] = useState(false);
 
   // The latest pickers and state for the registered commands.
-  const latest = useRef({ pickers, uploadsBlocked });
+  const latest = useRef({ pickers, uploadsBlocked, folderId });
   useEffect(() => {
-    latest.current = { pickers, uploadsBlocked };
+    latest.current = { pickers, uploadsBlocked, folderId };
   });
   const { register } = studio;
   useEffect(
@@ -37,10 +42,16 @@ export function NewCommands() {
       register({
         newFolder: () => setCreating(true),
         uploadFiles: () => {
-          if (!latest.current.uploadsBlocked) latest.current.pickers.pickFiles();
+          const now = latest.current;
+          if (now.uploadsBlocked) return;
+          if (now.folderId === null) setChoosing('files');
+          else now.pickers.pickFiles(now.folderId);
         },
         uploadFolder: () => {
-          if (!latest.current.uploadsBlocked) latest.current.pickers.pickFolder();
+          const now = latest.current;
+          if (now.uploadsBlocked) return;
+          if (now.folderId === null) setChoosing('folder');
+          else now.pickers.pickFolder(now.folderId);
         },
       }),
     [register],
@@ -49,6 +60,14 @@ export function NewCommands() {
   return (
     <>
       {pickers.inputs}
+      <UploadEventDialog
+        open={choosing !== null}
+        onOpenChange={(open) => !open && setChoosing(null)}
+        files={Array.isArray(choosing) ? choosing : undefined}
+        onChoose={(eventId) =>
+          choosing === 'folder' ? pickers.pickFolder(eventId) : pickers.pickFiles(eventId)
+        }
+      />
       <NameDialog
         open={creating}
         onOpenChange={setCreating}
