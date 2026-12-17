@@ -40,6 +40,7 @@ import {
 import { PHONE_QUERY, useMediaQuery } from '@/components/studio/studio-context';
 import { useLongPress } from '@/lib/studio/long-press';
 import { useShares } from '@/lib/studio/queries';
+import type { TourStepId } from '@/messages/tour';
 
 /**
  * One menu definition for an item (or a selection), rendered three ways from the same entries:
@@ -255,10 +256,13 @@ export function ItemMenus({
   label,
   title,
   targets,
+  tour,
   children,
 }: {
   /** Accessible name of the kebab button. */
   label: string;
+  /** The guided tour's step about the kebab button. */
+  tour?: TourStepId;
   /** Heading of the phone sheet (the item name, or the selection count). */
   title: string;
   targets: DriveItem[];
@@ -285,7 +289,7 @@ export function ItemMenus({
   });
 
   const kebabClass =
-    'size-11 rounded-full bg-background/85 shadow-sm backdrop-blur-sm sm:size-9 pointer-coarse:size-11 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:data-[state=open]:opacity-100 pointer-coarse:opacity-100';
+    'size-11 rounded-full bg-background/85 shadow-sm backdrop-blur-sm sm:size-9 pointer-coarse:size-11 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:data-[state=open]:opacity-100 pointer-coarse:opacity-100 data-[tour-on]:opacity-100';
 
   const kebab = phone ? (
     <Button
@@ -293,6 +297,7 @@ export function ItemMenus({
       size="icon"
       className={kebabClass}
       aria-label={label}
+      data-tour={tour}
       aria-haspopup="dialog"
       onClick={() => setSheetOpen(true)}
     >
@@ -301,7 +306,13 @@ export function ItemMenus({
   ) : (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className={kebabClass} aria-label={label}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={kebabClass}
+          aria-label={label}
+          data-tour={tour}
+        >
           <MoreVerticalIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>

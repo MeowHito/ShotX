@@ -76,7 +76,7 @@ export function EventsOverview({ events }: { events: EventCounts }) {
   const data = stats.data;
 
   return (
-    <section aria-labelledby="events-overview-title" className="space-y-3">
+    <section aria-labelledby="events-overview-title" data-tour="overview" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="events-overview-title" className="text-base font-semibold">
           {t('title')}
@@ -187,27 +187,30 @@ export function EventsOverview({ events }: { events: EventCounts }) {
       {data !== undefined ? (
         <>
           <p className="text-xs text-muted-foreground">{t('note')}</p>
-          <table className="sr-only">
-            <caption>{t('tableCaption', { count: data.days.length })}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('date')}</th>
-                <th scope="col">{t('visitors.label')}</th>
-                <th scope="col">{t('downloads.label')}</th>
-                <th scope="col">{t('photos.label')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.days.map((d) => (
-                <tr key={d.date}>
-                  <th scope="row">{format.dateTime(dateOf(d.date), { dateStyle: 'medium' })}</th>
-                  <td>{d.visitors}</td>
-                  <td>{d.downloads}</td>
-                  <td>{d.photos}</td>
+          {/* A table takes no 1 px width: the box around it hides it without widening the page. */}
+          <div className="sr-only">
+            <table>
+              <caption>{t('tableCaption', { count: data.days.length })}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t('date')}</th>
+                  <th scope="col">{t('visitors.label')}</th>
+                  <th scope="col">{t('downloads.label')}</th>
+                  <th scope="col">{t('photos.label')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.days.map((d) => (
+                  <tr key={d.date}>
+                    <th scope="row">{format.dateTime(dateOf(d.date), { dateStyle: 'medium' })}</th>
+                    <td>{d.visitors}</td>
+                    <td>{d.downloads}</td>
+                    <td>{d.photos}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       ) : null}
     </section>

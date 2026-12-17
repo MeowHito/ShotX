@@ -107,6 +107,7 @@ export function WatermarkCard() {
   return (
     <section
       aria-labelledby={`${id}-title`}
+      data-tour="syncWatermark"
       className="space-y-4 rounded-xl border bg-background p-4 md:p-5"
     >
       <div className="space-y-1">

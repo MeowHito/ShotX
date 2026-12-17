@@ -43,6 +43,8 @@ import {
 import { DESIGNS_HREF } from '@/components/drive/paths';
 import { useApiClient } from '@/components/providers';
 import { PHONE_QUERY, useApplePlatform, useMediaQuery } from '@/components/studio/studio-context';
+import { TourButton } from '@/components/tour/tour-button';
+import { usePageTour } from '@/components/tour/tour-context';
 import { editorReducer, initialEditorState } from '@/lib/design/editor-state';
 import { docColors, makeShape, makeText } from '@/lib/design/elements';
 import { designKeys, useDesign, useDesigns } from '@/lib/design/queries';
@@ -172,6 +174,7 @@ export function DesignEditor({
 }) {
   const t = useTranslations('designs.editor');
   const api = useApiClient();
+  usePageTour('designer', true);
   const queryClient = useQueryClient();
   const apple = useApplePlatform();
   const [state, dispatch] = useReducer(editorReducer, undefined, () =>
@@ -388,7 +391,7 @@ export function DesignEditor({
 
   return (
     <EditorContext.Provider value={context}>
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b px-2">
+      <header data-tour-fixed="" className="flex h-14 shrink-0 items-center gap-2 border-b px-2">
         <Button asChild variant="ghost" size="icon" aria-label={t('back')}>
           <Link href={DESIGNS_HREF}>
             <ArrowLeftIcon aria-hidden />
@@ -422,6 +425,7 @@ export function DesignEditor({
           <label
             className="ml-2 flex shrink-0 cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-sm"
             title={t('showPhotosHint')}
+            data-tour="designerPhotos"
           >
             <Checkbox
               checked={designShowsPhotos(state.doc)}
@@ -431,26 +435,28 @@ export function DesignEditor({
           </label>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('undo')}
-            title={t('undo')}
-            disabled={state.past.length === 0}
-            onClick={() => dispatch({ type: 'undo' })}
-          >
-            <Undo2Icon aria-hidden />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('redo')}
-            title={t('redo')}
-            disabled={state.future.length === 0}
-            onClick={() => dispatch({ type: 'redo' })}
-          >
-            <Redo2Icon aria-hidden />
-          </Button>
+          <span className="flex gap-1" data-tour="designerUndo">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('undo')}
+              title={t('undo')}
+              disabled={state.past.length === 0}
+              onClick={() => dispatch({ type: 'undo' })}
+            >
+              <Undo2Icon aria-hidden />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('redo')}
+              title={t('redo')}
+              disabled={state.future.length === 0}
+              onClick={() => dispatch({ type: 'redo' })}
+            >
+              <Redo2Icon aria-hidden />
+            </Button>
+          </span>
           <span className="mx-1 h-6 w-px bg-border" aria-hidden />
           <Button
             variant="ghost"
@@ -492,7 +498,12 @@ export function DesignEditor({
           >
             <KeyboardIcon aria-hidden />
           </Button>
-          <Button variant="outline" onClick={() => setPreviewOpen(true)}>
+          <TourButton className="h-10" />
+          <Button
+            variant="outline"
+            onClick={() => setPreviewOpen(true)}
+            data-tour="designerPreview"
+          >
             <EyeIcon aria-hidden />
             {t('preview')}
           </Button>
@@ -511,6 +522,8 @@ export function DesignEditor({
         <LeftPanel panel={panel} onPanel={setPanel} uploadRuntime={runtime} />
         <div
           ref={scrollRef}
+          data-tour="designerStage"
+          data-tour-fixed=""
           className={cn(
             'relative min-w-0 flex-1 overflow-auto bg-muted',
             spaceHeld && 'cursor-grab',

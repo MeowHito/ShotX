@@ -17,9 +17,10 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { type ReactNode, useId, useState } from 'react';
 import { MoveDialog } from '@/components/drive/move-dialog';
 import { folderHref } from '@/components/drive/paths';
+import { usePageTour } from '@/components/tour/tour-context';
 import type { RecentOutcome, SyncSnapshot } from '@/lib/sync/engine';
 import { pickSyncFolder, type SyncDirectoryHandle } from '@/lib/sync/fs-access';
-import type { SyncDestination } from '@/lib/sync/store';
+import type { TourStepId } from '@/messages/tour';
 import { useFolderSync } from './folder-sync-context';
 import { WatermarkCard } from './watermark-card';
 
@@ -27,6 +28,11 @@ import { WatermarkCard } from './watermark-card';
 export function FolderSyncPage() {
   const t = useTranslations('folderSync');
   const { snapshot } = useFolderSync();
+  usePageTour(
+    'sync',
+    snapshot.status !== 'loading' && snapshot.status !== 'unsupported',
+    snapshot.status === 'idle',
+  );
 
   return (
     <div className="w-full space-y-6">
@@ -59,9 +65,9 @@ export function FolderSyncPage() {
   );
 }
 
-function Card({ children, className }: { children: ReactNode; className?: string }) {
+function Card({ children, tour }: { children: ReactNode; tour?: TourStepId }) {
   return (
-    <section className={cn('space-y-4 rounded-xl border bg-background p-4 md:p-5', className)}>
+    <section className="space-y-4 rounded-xl border bg-background p-4 md:p-5" data-tour={tour}>
       {children}
     </section>
   );
@@ -69,14 +75,11 @@ function Card({ children, className }: { children: ReactNode; className?: string
 
 function SetupForm() {
   const t = useTranslations('folderSync');
-  const tDrive = useTranslations('drive');
   const id = useId();
   const { setup } = useFolderSync();
   const [source, setSource] = useState<SyncDirectoryHandle | null>(null);
-  const [destination, setDestination] = useState<SyncDestination>({
-    id: null,
-    name: tDrive('root'),
-  });
+  // None at first: photos outside an event show on no share page (owner 2026-12-17).
+  const [destination, setDestination] = useState<{ id: string; name: string } | null>(null);
   const [picking, setPicking] = useState(false);
   const [includeSubfolders, setIncludeSubfolders] = useState(true);
   const [includeExisting, setIncludeExisting] = useState(true);
@@ -94,7 +97,7 @@ function SetupForm() {
   }
 
   async function start() {
-    if (source === null) return;
+    if (source === null || destination === null) return;
     setBusy(true);
     try {
       await setup({ handle: source, destination, includeSubfolders, includeExisting });
@@ -107,7 +110,7 @@ function SetupForm() {
     <Card>
       <h2 className="font-semibold">{t('setup.title')}</h2>
 
-      <div className="space-y-2">
+      <div className="space-y-2" data-tour="syncSource">
         <p className="text-sm font-medium">{t('setup.source')}</p>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" onClick={() => void chooseSource()}>
@@ -125,17 +128,24 @@ function SetupForm() {
         </div>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2" data-tour="syncDestination">
         <p className="text-sm font-medium">{t('setup.destination')}</p>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" onClick={() => setPicking(true)}>
             <FolderIcon aria-hidden />
             {t('setup.chooseDestination')}
           </Button>
-          <span className="flex min-w-0 items-center gap-2 text-sm" data-testid="sync-destination">
-            <FolderIcon className="size-4 shrink-0 text-amber-500" aria-hidden />
-            <span className="truncate font-medium">{destination.name}</span>
-          </span>
+          {destination !== null ? (
+            <span
+              className="flex min-w-0 items-center gap-2 text-sm"
+              data-testid="sync-destination"
+            >
+              <FolderIcon className="size-4 shrink-0 text-amber-500" aria-hidden />
+              <span className="truncate font-medium">{destination.name}</span>
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">{t('setup.destinationHint')}</span>
+          )}
         </div>
       </div>
 
@@ -147,7 +157,7 @@ function SetupForm() {
         />
         <Label htmlFor={`${id}-sub`}>{t('setup.includeSubfolders')}</Label>
       </div>
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-3" data-tour="syncOptions">
         <Checkbox
           id={`${id}-existing`}
           checked={includeExisting}
@@ -164,7 +174,8 @@ function SetupForm() {
       <Button
         type="button"
         className="w-full sm:w-auto"
-        disabled={source === null || busy}
+        disabled={source === null || destination === null || busy}
+        data-tour="syncStart"
         onClick={() => void start()}
       >
         <PlayIcon aria-hidden />
@@ -179,7 +190,7 @@ function SetupForm() {
         title={t('setup.destinationTitle')}
         confirmLabel={t('setup.destinationConfirm')}
         onMove={(folderId, name) => {
-          setDestination({ id: folderId, name });
+          if (folderId !== null) setDestination({ id: folderId, name });
           return Promise.resolve();
         }}
       />
@@ -223,7 +234,7 @@ function SyncStatus({ snapshot }: { snapshot: SyncSnapshot }) {
 
   return (
     <>
-      <Card>
+      <Card tour="syncStatus">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span
             className={cn(

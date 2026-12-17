@@ -61,7 +61,7 @@ function PackageChipView({
   if (compact) {
     const label = `${text.name} · ${text.days} · ${text.photos}`;
     return (
-      <div data-testid="package-chip" className="flex justify-center">
+      <div data-testid="package-chip" data-tour="packageChip" className="flex justify-center">
         <UpgradeButton pkg={pkg} expired={text.expired} now={now} compact label={label} />
       </div>
     );
@@ -71,6 +71,7 @@ function PackageChipView({
     <section
       aria-label={t('title')}
       data-testid="package-chip"
+      data-tour="packageChip"
       data-expired={text.expired}
       className="space-y-1.5 text-xs"
     >

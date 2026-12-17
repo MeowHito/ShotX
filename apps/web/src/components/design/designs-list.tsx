@@ -46,6 +46,7 @@ import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { type FormEvent, useId, useMemo, useState } from 'react';
 import { designHref } from '@/components/drive/paths';
+import { usePageTour } from '@/components/tour/tour-context';
 import {
   assetUrls,
   useCreateDesign,
@@ -85,6 +86,7 @@ export function DesignsList({ onOpen }: { onOpen: (designId: string) => void }) 
 
   const limits = designs.data?.limits;
   const items = designs.data?.items ?? [];
+  usePageTour('designs', designs.data !== undefined, items.length > 0);
   const full = limits !== undefined && items.length >= limits.maxDesigns;
 
   async function duplicate(design: DesignSummary) {
@@ -119,7 +121,11 @@ export function DesignsList({ onOpen }: { onOpen: (designId: string) => void }) 
           <p className="text-xs text-muted-foreground">{t('defaultHint')}</p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <Button onClick={() => setCreating(true)} disabled={designs.isPending || full}>
+          <Button
+            onClick={() => setCreating(true)}
+            disabled={designs.isPending || full}
+            data-tour="designsCreate"
+          >
             <PlusIcon aria-hidden />
             {t('create')}
           </Button>
@@ -220,6 +226,7 @@ function DesignCard({
         href={designHref(design.id)}
         className="flex justify-center overflow-hidden rounded-lg bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={t('previewOf', { name: design.name })}
+        data-tour="designsCard"
       >
         <DesignPreview doc={design.doc} assets={assets} width={CARD_PREVIEW_WIDTH} />
       </Link>
@@ -253,6 +260,7 @@ function DesignCard({
               size="icon"
               className="size-9 shrink-0"
               aria-label={t('menu', { name: design.name })}
+              data-tour="designsMenu"
             >
               <MoreHorizontalIcon aria-hidden />
             </Button>

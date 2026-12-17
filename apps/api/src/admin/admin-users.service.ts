@@ -3,6 +3,7 @@ import {
   adminCredentials,
   cashPayments,
   files,
+  folders,
   packageOrders,
   packages,
   photographerPackages,
@@ -14,7 +15,9 @@ import {
   type AccountRole,
   type AccountStatus,
   adminAccountSubject,
+  type AdminUploadCounts,
   type AdminUser,
+  type AdminUserEventsResponse,
   decodeAdminUserCursor,
   encodeAdminUserCursor,
   isPasswordAccountSubject,
@@ -22,7 +25,7 @@ import {
   packageExpired,
   temporaryPasswordViolation,
 } from '@shotx/shared';
-import { and, desc, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/pg-core';
 import { hashPassword } from '../auth/password';
 import { insertPhotographerAccount } from '../auth/photographer-accounts';
@@ -70,16 +73,14 @@ const paidCash = qb
   .as('paid_cash');
 
 /**
- * adminUserSchema.uploads: where the recent-uploads window starts, 24 hours ago or the oldest file
- * still uploading or processing when that is older (LEAST ignores the NULL of "none pending").
- * Served by files_trash_idx (owner_id, deleted_at, id).
+ * adminUserSchema.uploads: every file not in the trash by how far it got, in every event and of any
+ * age (owner 2026-12-17; was the last 24 hours). Served by files_trash_idx (owner_id, deleted_at, id).
  */
 const pendingSince = sql`(select min(pending.created_at) from files pending
     where pending.owner_id = ${users.id}
       and pending.deleted_at is null
       and pending.status in ('uploading', 'processing'))`;
-const uploadsSince = sql`least(now() - interval '24 hours', ${pendingSince})`;
-const recentUploads = qb
+const uploadCounts = qb
   .select({
     uploadsTotal: sql<number>`count(*)::int`.as('uploads_total'),
     uploadsReady: sql<number>`(count(*) filter (where ${files.status} = 'ready'))::int`.as(
@@ -88,22 +89,17 @@ const recentUploads = qb
     uploadsUploading: sql<number>`(count(*) filter (where ${files.status} = 'uploading'))::int`.as(
       'uploads_uploading',
     ),
-    uploadsProcessing: sql<number>`(count(*) filter (where ${files.status} = 'processing'))::int`.as(
-      'uploads_processing',
-    ),
+    uploadsProcessing:
+      sql<number>`(count(*) filter (where ${files.status} = 'processing'))::int`.as(
+        'uploads_processing',
+      ),
     uploadsFailed: sql<number>`(count(*) filter (where ${files.status} = 'failed'))::int`.as(
       'uploads_failed',
     ),
   })
   .from(files)
-  .where(
-    and(
-      eq(files.ownerId, users.id),
-      sql`${files.deletedAt} is null`,
-      sql`${files.createdAt} >= ${uploadsSince}`,
-    ),
-  )
-  .as('recent_uploads');
+  .where(and(eq(files.ownerId, users.id), isNull(files.deletedAt)))
+  .as('upload_counts');
 
 const userColumns = {
   id: users.id,
@@ -137,11 +133,11 @@ const userColumns = {
     select (extract(epoch from max(latest.created_at)) * 1000)::float8 from files latest
     where latest.owner_id = ${users.id} and latest.deleted_at is null
   )`,
-  uploadsTotal: recentUploads.uploadsTotal,
-  uploadsReady: recentUploads.uploadsReady,
-  uploadsUploading: recentUploads.uploadsUploading,
-  uploadsProcessing: recentUploads.uploadsProcessing,
-  uploadsFailed: recentUploads.uploadsFailed,
+  uploadsTotal: uploadCounts.uploadsTotal,
+  uploadsReady: uploadCounts.uploadsReady,
+  uploadsUploading: uploadCounts.uploadsUploading,
+  uploadsProcessing: uploadCounts.uploadsProcessing,
+  uploadsFailed: uploadCounts.uploadsFailed,
   // ADR 0026: the package (no photographer_packages row = unlimited).
   packageCode: packages.code,
   packageName: packages.name,
@@ -165,11 +161,32 @@ function selectUsers(q: Queryable) {
     .leftJoin(packages, eq(packages.id, photographerPackages.packageId))
     .leftJoinLateral(paidOrders, sql`true`)
     .leftJoinLateral(paidCash, sql`true`)
-    .leftJoinLateral(recentUploads, sql`true`);
+    .leftJoinLateral(uploadCounts, sql`true`);
 }
 
-/** adminUserSchema.uploads of a photographer's row. */
-function uploadsOf(row: UserRow): AdminUser['uploads'] {
+const NO_UPLOADS: AdminUploadCounts = {
+  pendingSince: null,
+  total: 0,
+  ready: 0,
+  uploading: 0,
+  processing: 0,
+  failed: 0,
+  lastUploadAt: null,
+};
+
+/** adminUploadCountsSchema of a photographer's row, or of one of their events. */
+function uploadsOf(
+  row: Pick<
+    UserRow,
+    | 'pendingSinceMs'
+    | 'lastUploadMs'
+    | 'uploadsTotal'
+    | 'uploadsReady'
+    | 'uploadsUploading'
+    | 'uploadsProcessing'
+    | 'uploadsFailed'
+  >,
+): AdminUploadCounts {
   const iso = (ms: number | null) => (ms === null ? null : new Date(Number(ms)).toISOString());
   return {
     pendingSince: iso(row.pendingSinceMs),
@@ -305,6 +322,58 @@ export class AdminUsersService {
     const user = await this.find(this.db, id);
     if (user === null) throw notFound('User');
     return user;
+  }
+
+  /**
+   * GET /admin/users/:id/events: the photographer's events, newest first, with the counts of the
+   * files in each (the root of the file's folder, so subfolders count for their event).
+   */
+  async events(id: string): Promise<AdminUserEventsResponse> {
+    await this.get(id);
+    const status = (name: string) =>
+      sql<number>`(count(*) filter (where ${files.status} = ${name}))::int`;
+    const eventPath = sql<string | null>`subpath(${folders.path}, 0, 1)::text`;
+    const [events, counts] = await Promise.all([
+      this.db
+        .select({
+          id: folders.id,
+          name: folders.name,
+          createdAt: folders.createdAt,
+          path: sql<string>`${folders.path}::text`,
+        })
+        .from(folders)
+        .where(and(eq(folders.ownerId, id), isNull(folders.parentId), isNull(folders.deletedAt)))
+        .orderBy(desc(folders.createdAt), desc(folders.id)),
+      this.db
+        .select({
+          path: eventPath,
+          uploadsTotal: sql<number>`count(*)::int`,
+          uploadsReady: status('ready'),
+          uploadsUploading: status('uploading'),
+          uploadsProcessing: status('processing'),
+          uploadsFailed: status('failed'),
+          pendingSinceMs: sql<
+            number | null
+          >`(extract(epoch from min(${files.createdAt}) filter (where ${files.status} in ('uploading', 'processing'))) * 1000)::float8`,
+          lastUploadMs: sql<
+            number | null
+          >`(extract(epoch from max(${files.createdAt})) * 1000)::float8`,
+        })
+        .from(files)
+        .leftJoin(folders, eq(folders.id, files.folderId))
+        .where(and(eq(files.ownerId, id), isNull(files.deletedAt)))
+        .groupBy(eventPath),
+    ]);
+    const byPath = new Map(counts.map((row) => [row.path, uploadsOf(row)]));
+    return {
+      events: events.map((event) => ({
+        id: event.id,
+        name: event.name,
+        createdAt: event.createdAt.toISOString(),
+        uploads: byPath.get(event.path) ?? NO_UPLOADS,
+      })),
+      outside: byPath.get(null) ?? null,
+    };
   }
 
   /** GET /admin/users: newest first (created_at DESC, id DESC), keyset-paginated. */

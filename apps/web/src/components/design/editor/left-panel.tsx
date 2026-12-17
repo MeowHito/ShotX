@@ -93,7 +93,11 @@ export function LeftPanel({
   const tPanels = useTranslations('designs.editor.panels');
   const tabsId = useId();
   return (
-    <aside className="flex h-full min-h-0 border-r bg-sidebar">
+    <aside
+      data-tour="designerPanels"
+      data-tour-fixed=""
+      className="flex h-full min-h-0 border-r bg-sidebar"
+    >
       <div
         role="tablist"
         aria-label={tPanels('label')}

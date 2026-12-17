@@ -33,6 +33,7 @@ export function UploadEventDialog({
       title={
         files === undefined ? t('chooseEventTitle') : t('chooseEventFiles', { count: files.length })
       }
+      description={t('chooseEventWhy')}
       confirmLabel={files === undefined ? t('chooseEventPick') : t('chooseEventConfirm')}
       onMove={(eventId) => {
         if (eventId === null) return Promise.resolve();

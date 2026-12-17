@@ -20,6 +20,7 @@ export const userKeys = {
   all: ['admin-users'] as const,
   list: (filters: UserFilters) => ['admin-users', 'list', filters] as const,
   detail: (id: string) => ['admin-users', 'detail', id] as const,
+  events: (id: string) => ['admin-users', 'events', id] as const,
 };
 
 /** GET /admin/users with cursor pagination (newest first). A cursor is tied to its filters. */
@@ -50,6 +51,20 @@ export function useUsersList(filters: UserFilters) {
 
 /** How often the users list refreshes while uploads are pending. */
 export const UPLOADS_REFRESH_MS = 15_000;
+
+/** GET /admin/users/:id/events, once wanted; it keeps moving while something is pending. */
+export function useUserEvents(id: string, enabled: boolean) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: userKeys.events(id),
+    queryFn: ({ signal }) => api.call(ADMIN_ROUTES.listUserEvents, { params: { id }, signal }),
+    enabled,
+    refetchInterval: (query) =>
+      query.state.data?.events.some((e) => e.uploads.uploading + e.uploads.processing > 0)
+        ? UPLOADS_REFRESH_MS
+        : false,
+  });
+}
 
 /** GET /admin/users/:id. */
 export function useUser(id: string) {

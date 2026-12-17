@@ -48,6 +48,18 @@ export function DialogContent({
   );
 }
 
+/**
+ * A modal dialog's content without a backdrop, card or close button: the caller draws everything
+ * (the studio's guided tour, which dims the page around one element).
+ */
+export function DialogBareContent(props: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  return (
+    <DialogPrimitive.Portal>
+      <DialogPrimitive.Content data-slot="dialog-bare-content" {...props} />
+    </DialogPrimitive.Portal>
+  );
+}
+
 export function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return <div className={cn('flex flex-col gap-1.5 pr-8', className)} {...props} />;
 }

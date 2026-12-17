@@ -28,6 +28,7 @@ import {
 } from 'react';
 import { keepShiftClickFromSelectingText, type SelectKeys } from '@/lib/studio/selection';
 import { useFormatBytes } from '@/lib/i18n/use-format';
+import type { TourStepId } from '@/messages/tour';
 import { EventPhotoCount, EventQr, EventStats } from './event-overview';
 
 export type ItemLayout = 'grid' | 'list';
@@ -109,6 +110,17 @@ export interface EventTool {
  */
 export const EVENT_WIDE_CARD_PX = 402;
 
+/** The guided tour's step about each icon (lib/tour/tours). */
+const TOOL_TOUR: Record<string, TourStepId> = {
+  edit: 'cardEdit',
+  publish: 'cardPublish',
+  qr: 'cardQr',
+  stats: 'cardStats',
+  'copy-link': 'cardCopyLink',
+  download: 'cardDownload',
+  trash: 'cardTrash',
+};
+
 /** An icon button with a tooltip (label and one line of detail) above it, after a short hover. */
 function ToolButton({ tool, align }: { tool: EventTool; align: 'start' | 'center' | 'end' }) {
   const tipId = useId();
@@ -120,7 +132,7 @@ function ToolButton({ tool, align }: { tool: EventTool; align: 'start' | 'center
     tool.disabled && 'pointer-events-none opacity-40',
   );
   return (
-    <span className="group/tip relative flex">
+    <span className="group/tip relative flex" data-tour={TOOL_TOUR[tool.id]}>
       {tool.href !== undefined && !tool.disabled ? (
         <Link
           href={tool.href}
@@ -269,6 +281,7 @@ function EventButtons({
         variant="ghost"
         className="size-9 max-sm:hidden"
         disabled={actions.onQr === null}
+        data-tour="cardQr"
         onClick={() => actions.onQr?.()}
         aria-label={te('qrFor', { name })}
         title={actions.onQr === null ? te('noLink') : te('qr')}
@@ -282,6 +295,7 @@ function EventButtons({
           variant="ghost"
           className="size-9 max-sm:hidden"
           onClick={actions.stats.onNoLink}
+          data-tour="cardStats"
           aria-label={te('statsFor', { name })}
           title={te('stats')}
         >
@@ -290,6 +304,7 @@ function EventButtons({
       ) : actions.stats !== undefined && actions.stats.href !== null ? (
         <Link
           href={actions.stats.href}
+          data-tour="cardStats"
           className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-9 max-sm:hidden')}
           aria-label={te('statsFor', { name })}
           title={te('stats')}
@@ -303,6 +318,7 @@ function EventButtons({
         variant="outline"
         className={labels === 'full' ? 'h-9 max-2xl:w-9 max-2xl:px-0' : 'size-9'}
         onClick={actions.onEdit}
+        data-tour="cardEdit"
         aria-label={`${te('edit')} ${name}`}
         title={te('editEvent')}
       >
@@ -544,6 +560,7 @@ export function ItemCard({
         onMouseDown={keepShiftClickFromSelectingText}
         onKeyDown={onKeyDown}
         data-item-id={item.id}
+        data-tour={event !== null ? 'cardOpen' : undefined}
         draggable={false}
       >
         {content}
@@ -574,13 +591,14 @@ export function ItemCard({
         onToggleSelect(event);
       }}
       onMouseDown={keepShiftClickFromSelectingText}
+      data-tour={item.kind === 'file' ? 'eventSelect' : undefined}
       className={cn(
         'flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity',
         !list && 'absolute top-0.5 left-0.5',
         !selected &&
           !selectionMode &&
           !checkboxAlwaysVisible &&
-          'lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 pointer-coarse:opacity-100',
+          'lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 pointer-coarse:opacity-100 data-[tour-on]:opacity-100',
       )}
     >
       <Checkbox
@@ -658,6 +676,7 @@ export function ItemCard({
                 <button
                   type="button"
                   onClick={eventActions.onCopyLink}
+                  data-tour="cardCopyLink"
                   className="rounded p-1 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
                   aria-label={te('copyLinkOf', { name: item.name })}
                   title={te('copyLink')}

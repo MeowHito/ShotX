@@ -4,6 +4,7 @@ import { ErrorCode } from '../errors';
 import {
   adminSystemResponseSchema,
   actAsResponseSchema,
+  adminUserEventsResponseSchema,
   adminUserSchema,
   cashPaymentSchema,
   createAdminUserBodySchema,
@@ -1440,6 +1441,17 @@ export const ADMIN_ROUTES = {
     bffKey: 'admins',
     params: idParamsSchema,
     response: adminUserSchema,
+    errors: adminErrors(ErrorCode.NOT_FOUND),
+  },
+  /** A photographer's events with their upload counts (the users page's event picker). */
+  listUserEvents: {
+    method: 'GET',
+    path: '/admin/users/:id/events',
+    status: 200,
+    auth: 'admin',
+    bffKey: 'admins',
+    params: idParamsSchema,
+    response: adminUserEventsResponseSchema,
     errors: adminErrors(ErrorCode.NOT_FOUND),
   },
   /** Rename, disable or enable. */

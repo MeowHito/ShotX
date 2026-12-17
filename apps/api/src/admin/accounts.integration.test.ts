@@ -5,6 +5,8 @@ import {
   authSessions,
   cashPayments,
   files,
+  folders,
+  type Folder,
   storageUsage,
   userPasswordCredentials,
   users,
@@ -13,6 +15,7 @@ import {
   ADMIN_ROUTES as A,
   actAsResponseSchema,
   adminSystemResponseSchema,
+  adminUserEventsResponseSchema,
   adminUserSchema,
   apiPath,
   AUTH_ROUTES as AR,
@@ -41,6 +44,7 @@ import { ShotxTokenIssuer } from '../auth/shotx-tokens';
 import type { AdminOpsContext } from '../cli/admin-ops';
 import { challengeStep, changePasswordChallenge, createTotpAdmin } from '../testing/admins';
 import { DATABASE_BACKENDS, type TestDatabase } from '../testing/database';
+import { insertFolder } from '../drive/folders';
 import { insertReadyFile } from '../testing/seed';
 import { OFFLINE_ACCOUNTS_ENV } from '../testing/fakes';
 import { TestApi, type TestResponse } from '../testing/harness';
@@ -447,7 +451,7 @@ for (const backend of DATABASE_BACKENDS) {
           (await h.admin(boss.token, 'GET', apiPath(A.getUser, { id: p.id }))).body,
         );
         expect(got.photoCount).toBe(3);
-        // Recent uploads: everything not trashed, videos too, by how far each got.
+        // Uploads: everything not trashed, videos too, by how far each got.
         expect(got.uploads).toMatchObject({
           total: 6,
           ready: 3,
@@ -462,7 +466,7 @@ for (const backend of DATABASE_BACKENDS) {
         expect(list.items.find((u) => u.id === p.id)?.photoCount).toBe(3);
         expect(list.items.find((u) => u.id === boss.id)?.photoCount).toBeNull();
         expect(list.items.find((u) => u.id === boss.id)?.uploads).toBeNull();
-        // A file still processing keeps the window open past 24 hours.
+        // Files of any age count, not only the last 24 hours.
         const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000);
         await insertReadyFile(api.db, p.id, {
           name: 'slow.jpg',
@@ -474,6 +478,40 @@ for (const backend of DATABASE_BACKENDS) {
         );
         expect(later.uploads).toMatchObject({ total: 7, processing: 2 });
         expect(later.uploads?.pendingSince).toBe(twoDaysAgo.toISOString());
+        await insertReadyFile(api.db, p.id, {
+          name: 'last-month.jpg',
+          createdAt: new Date(Date.now() - 30 * 86_400_000),
+        });
+        const all = adminUserSchema.parse(
+          (await h.admin(boss.token, 'GET', apiPath(A.getUser, { id: p.id }))).body,
+        );
+        expect(all.uploads).toMatchObject({ total: 8, ready: 4 });
+
+        // By event: the root folder, with its subfolders; a trashed event isn't listed.
+        const now = new Date();
+        const folder = (name: string, parent: Folder | null = null) =>
+          insertFolder(api.db, { ownerId: p.id, parent, name, now, faceIndexExpiryDays: 90 });
+        const run = await folder('City Run');
+        const inner = await folder('Finish line', run);
+        await folder('Empty');
+        const gone = await folder('Gone');
+        await api.db.update(folders).set({ deletedAt: now }).where(eq(folders.id, gone.id));
+        await insertReadyFile(api.db, p.id, { name: 'r1.jpg', folderId: run.id });
+        await insertReadyFile(api.db, p.id, { name: 'r2.jpg', folderId: inner.id });
+        await insertReadyFile(api.db, p.id, {
+          name: 'r3.jpg',
+          folderId: run.id,
+          status: 'processing',
+        });
+        const byEvent = adminUserEventsResponseSchema.parse(
+          (await h.admin(boss.token, 'GET', apiPath(A.listUserEvents, { id: p.id }))).body,
+        );
+        expect(byEvent.events.map((e) => e.name).sort()).toEqual(['City Run', 'Empty']);
+        const counts = (name: string) => byEvent.events.find((e) => e.name === name)?.uploads;
+        expect(counts('City Run')).toMatchObject({ total: 3, ready: 2, processing: 1 });
+        expect(counts('City Run')?.pendingSince).not.toBeNull();
+        expect(counts('Empty')).toMatchObject({ total: 0, ready: 0, lastUploadAt: null });
+        expect(byEvent.outside).toMatchObject({ total: 8, ready: 4 });
       });
 
       it('lists and gets accounts (never viewers), with filters and cursor pages', async () => {

@@ -14,6 +14,7 @@ import {
 import { RotateCcwIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { usePageTour } from '@/components/tour/tour-context';
 import { itemRef, useEmptyTrash, useRestoreItems, useTrash } from '@/lib/drive/queries';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
 import { useFormatBytes } from '@/lib/i18n/use-format';
@@ -35,6 +36,7 @@ export function TrashView() {
   const [selected, setSelected] = useState<ReadonlyMap<string, TrashItem>>(new Map());
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  usePageTour('trash', trash.items.length > 0);
 
   /** The item clicked last: Shift+click adds everything from it to the item clicked now. */
   const [anchorId, setAnchorId] = useState<string | null>(null);
@@ -47,7 +49,9 @@ export function TrashView() {
       item.id,
       keys?.shiftKey === true,
     );
-    setSelected(new Map(trash.items.filter((i) => result.selected.has(i.id)).map((i) => [i.id, i])));
+    setSelected(
+      new Map(trash.items.filter((i) => result.selected.has(i.id)).map((i) => [i.id, i])),
+    );
     setAnchorId(result.anchor);
   }
 
@@ -94,6 +98,7 @@ export function TrashView() {
           <Button
             variant="outline"
             disabled={selected.size === 0 || restore.isPending}
+            data-tour="trashRestore"
             onClick={() => void restoreSelected()}
           >
             <RotateCcwIcon aria-hidden />
@@ -102,6 +107,7 @@ export function TrashView() {
           <Button
             variant="destructive"
             disabled={trash.items.length === 0}
+            data-tour="trashEmpty"
             onClick={() => setConfirming(true)}
           >
             <Trash2Icon aria-hidden />

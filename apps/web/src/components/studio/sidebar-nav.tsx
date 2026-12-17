@@ -23,6 +23,7 @@ import {
   TRASH_HREF,
 } from '@/components/drive/paths';
 import { useOptionalFolderSync } from '@/components/sync/folder-sync-context';
+import type { TourStepId } from '@/messages/tour';
 import { useStudio } from './studio-context';
 
 export type StudioNavId = 'drive' | 'recent' | 'designs' | 'sync' | 'print' | 'trash' | 'billing';
@@ -36,6 +37,15 @@ const NAV: { id: StudioNavId; href: string; icon: LucideIcon }[] = [
   { id: 'trash', href: TRASH_HREF, icon: Trash2Icon },
   { id: 'billing', href: BILLING_HREF, icon: CreditCardIcon },
 ];
+
+/** The items the Events page's tour explains (lib/tour/tours). */
+const NAV_TOUR: Partial<Record<StudioNavId, TourStepId>> = {
+  recent: 'navRecent',
+  designs: 'navDesigns',
+  sync: 'navSync',
+  print: 'navPrint',
+  trash: 'navTrash',
+};
 
 /** Which aside item a studio path belongs to (search belongs to none). */
 export function activeNav(pathname: string): StudioNavId | null {
@@ -80,6 +90,7 @@ export function SidebarNav({
               <Link
                 href={href}
                 onClick={onNavigate}
+                data-tour={NAV_TOUR[id]}
                 aria-current={current ? 'page' : undefined}
                 title={rail ? t(id) : undefined}
                 className={cn(

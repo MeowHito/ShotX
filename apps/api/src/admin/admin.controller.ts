@@ -93,6 +93,16 @@ export class AdminController {
     return respond(R.getUser.response, await this.users.get(params.id));
   }
 
+  /** Counts only, like listUsers: read-only, so not audited. */
+  @Get(R.listUserEvents.path)
+  @HttpCode(R.listUserEvents.status)
+  async listUserEvents(
+    @Param(new ZodPipe(R.listUserEvents.params, 'params'))
+    params: Out<typeof R.listUserEvents.params>,
+  ) {
+    return respond(R.listUserEvents.response, await this.users.events(params.id));
+  }
+
   @Patch(R.updateUser.path)
   @HttpCode(R.updateUser.status)
   async updateUser(

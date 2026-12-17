@@ -23,6 +23,18 @@ const limitParam = z.coerce.number().int().min(1).max(ADMIN_LIST_PAGE_SIZE_LIMIT
 
 // --- Users ----------------------------------------------------------------------------------------
 
+/** How far a set of files got (see adminUserSchema.uploads). */
+export const adminUploadCountsSchema = z.object({
+  pendingSince: isoDateTimeSchema.nullable(),
+  total: z.number().int().nonnegative(),
+  ready: z.number().int().nonnegative(),
+  uploading: z.number().int().nonnegative(),
+  processing: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  lastUploadAt: isoDateTimeSchema.nullable(),
+});
+export type AdminUploadCounts = z.output<typeof adminUploadCountsSchema>;
+
 /**
  * One account as the admin users page shows it. Accounts are `users` rows with role `admin` or
  * `photographer` (viewers are never listed); that includes photographers from before ADR 0010
@@ -72,27 +84,14 @@ export const adminUserSchema = z.object({
    */
   photoCount: z.number().int().nonnegative().nullable(),
   /**
-   * The photographer's recent uploads and how far they got (owner 2026-12-16: "uploaded 60, 30/60
-   * ready, 30 waiting"). Every file not in the trash, photo or video, created in the last 24 hours,
-   * or since `pendingSince` when that is older, so a backlog is never cut in half. `uploading`:
-   * the browser is still sending it; `processing`: sent, waiting in the media queue or being made
-   * into thumbnails; `failed`: rejected or broken. `pendingSince`: when the oldest file still
-   * uploading or processing was created (null: nothing pending). `lastUploadAt`: the newest file
-   * not in the trash, any age (null: none). Null for admins. Optional so an older api build still
-   * parses.
+   * All the photographer's files not in the trash, photos and videos in every event, by how far
+   * each got (owner 2026-12-17: all of them, not the last 24 hours). `uploading`: the browser is
+   * still sending it; `processing`: sent, waiting in the media queue or being made into thumbnails;
+   * `failed`: rejected or broken. `pendingSince`: when the oldest file still uploading or processing
+   * was created (null: nothing pending). `lastUploadAt`: the newest file (null: none). Null for
+   * admins. Optional so an older api build still parses.
    */
-  uploads: z
-    .object({
-      pendingSince: isoDateTimeSchema.nullable(),
-      total: z.number().int().nonnegative(),
-      ready: z.number().int().nonnegative(),
-      uploading: z.number().int().nonnegative(),
-      processing: z.number().int().nonnegative(),
-      failed: z.number().int().nonnegative(),
-      lastUploadAt: isoDateTimeSchema.nullable(),
-    })
-    .nullable()
-    .optional(),
+  uploads: adminUploadCountsSchema.nullable().optional(),
   /**
    * ADR 0026: the photographer's package (`photographer_packages` joined with `packages`), in the
    * same shape as GET /me/package; `expired` is packageExpired(row, now) at the answer. Null when
@@ -160,6 +159,24 @@ export const listAdminUsersResponseSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type ListAdminUsersResponse = z.output<typeof listAdminUsersResponseSchema>;
+
+/**
+ * GET /admin/users/:id/events (owner 2026-12-17): a photographer's events (root folders not in the
+ * trash), newest first, each with the upload counts of every file in it, subfolders included.
+ * `outside`: the files in no event (null: none). Empty for admins.
+ */
+export const adminUserEventsResponseSchema = z.object({
+  events: z.array(
+    z.object({
+      id: idSchema,
+      name: z.string(),
+      createdAt: isoDateTimeSchema,
+      uploads: adminUploadCountsSchema,
+    }),
+  ),
+  outside: adminUploadCountsSchema.nullable(),
+});
+export type AdminUserEventsResponse = z.output<typeof adminUserEventsResponseSchema>;
 
 /**
  * POST /admin/users: create an account (201, the new item).

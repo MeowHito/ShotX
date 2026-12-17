@@ -22,6 +22,7 @@ export function Breadcrumbs({ ancestors, current }: BreadcrumbsProps) {
           <li key={crumb.id ?? 'root'} className="flex min-w-0 items-center gap-1">
             <Link
               href={folderHref(crumb.id)}
+              data-tour={crumb.id === null ? 'eventBack' : undefined}
               className="max-w-40 truncate text-muted-foreground hover:text-foreground hover:underline"
             >
               {crumb.name}

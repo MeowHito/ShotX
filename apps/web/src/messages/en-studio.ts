@@ -1,4 +1,5 @@
 import type { StudioMessages } from './public';
+import { tourEn } from './tour';
 
 /** English for home, pricing, login, password, settings and the studio (see messages/public). */
 export const enStudio: StudioMessages = {
@@ -779,10 +780,11 @@ export const enStudio: StudioMessages = {
       sourceHint: 'Choose the folder Lightroom exports to',
       chooseSource: 'Choose folder',
       changeSource: 'Change folder',
-      destination: '2. Upload to this Snap folder',
-      chooseDestination: 'Choose destination',
+      destination: '2. The Snap event the photos go into',
+      destinationHint: 'Choose which event the photos go into first',
+      chooseDestination: 'Choose event',
       destinationTitle: 'Upload photos to',
-      destinationConfirm: 'Use this folder',
+      destinationConfirm: 'Use this event',
       includeSubfolders: 'Include subfolders (the same subfolders are created in Snap)',
       includeExisting: 'Also upload the photos already in the folder',
       includeExistingHint: 'Unticked: only photos exported from now on are uploaded',
@@ -1405,6 +1407,7 @@ export const enStudio: StudioMessages = {
       alt: 'QR code of the link {url}',
     },
   },
+  tour: tourEn,
   drive: {
     root: 'Events',
     breadcrumbLabel: 'Event location',
@@ -1510,6 +1513,7 @@ export const enStudio: StudioMessages = {
   upload: {
     title: 'Uploads',
     chooseEventTitle: 'Choose the event to upload into',
+    chooseEventWhy: 'Only photos inside an event can be seen by guests and found by face.',
     chooseEventFiles:
       '{count, plural, one {Choose the event for this file} other {Choose the event for these # files}}',
     chooseEventPick: 'Choose files',

@@ -3,6 +3,7 @@ import {
   ADMIN_ROUTES,
   type AdminCashPayment,
   type AdminExpense,
+  type AdminUserEventsResponse,
   type AdminUserFinanceResponse,
   type AuditLogEntry,
   type AdminCoupon,
@@ -194,6 +195,8 @@ class Fail extends Error {
 }
 
 export class FakeAdminApi {
+  /** GET /admin/users/:id/events, for any user. */
+  userEvents: AdminUserEventsResponse = { events: [], outside: null };
   readonly calls: RecordedCall[] = [];
   users: AdminUser[] = [];
   payments: AdminCashPayment[] = [];
@@ -362,6 +365,9 @@ export class FakeAdminApi {
           );
         return { status: 200, value: this.page(items, q.cursor ?? null, (u) => `c-${u.id}`) };
       }
+      case ADMIN_ROUTES.listUserEvents:
+        this.find(id);
+        return { status: 200, value: this.userEvents };
       case ADMIN_ROUTES.getUser:
         return { status: 200, value: this.find(id) };
       case ADMIN_ROUTES.createUser: {

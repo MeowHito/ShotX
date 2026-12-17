@@ -315,6 +315,7 @@ describe('route table', () => {
       'GET /admin/users',
       'POST /admin/users',
       'GET /admin/users/:id',
+      'GET /admin/users/:id/events',
       'PATCH /admin/users/:id',
       'POST /admin/users/:id/reset-password',
       'POST /admin/users/:id/act-as',

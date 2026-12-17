@@ -251,19 +251,22 @@ function VisitorsChart({ shareId, compact }: { shareId: string; compact: boolean
           </div>
         ))}
       </dl>
-      <table className="sr-only">
-        <caption>{t('visitorsWeek')}</caption>
-        <tbody>
-          {days.map((d, i) => (
-            <tr key={d}>
-              <th scope="row">
-                {format.dateTime(new Date(`${d}T12:00:00Z`), { dateStyle: 'medium' })}
-              </th>
-              <td>{values[i]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* A table takes no 1 px width: the box around it hides it without widening the page. */}
+      <div className="sr-only">
+        <table>
+          <caption>{t('visitorsWeek')}</caption>
+          <tbody>
+            {days.map((d, i) => (
+              <tr key={d}>
+                <th scope="row">
+                  {format.dateTime(new Date(`${d}T12:00:00Z`), { dateStyle: 'medium' })}
+                </th>
+                <td>{values[i]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

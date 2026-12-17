@@ -12,8 +12,10 @@ import { Alert, Button, cn } from '@shotx/ui';
 import { CalendarPlusIcon, ImagePlusIcon, RefreshCwIcon, TicketIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type ReactNode, useId, useState } from 'react';
+import { usePageTour } from '@/components/tour/tour-context';
 import { useFormatSatang } from '@/lib/i18n/use-format';
 import { useMyPackage, usePackageOffers } from '@/lib/packages/queries';
+import type { TourStepId } from '@/messages/tour';
 import { PackageDialog } from '../packages/package-dialog';
 
 /**
@@ -28,6 +30,8 @@ export function MyPackagePage({ now: fixedNow }: { now?: Date } = {}) {
   const offers = usePackageOffers();
   const [now] = useState(() => fixedNow ?? new Date());
   const [chosen, setChosen] = useState<PublicPackage | null>(null);
+  // Not for an unlimited account, which has nothing to buy here.
+  usePageTour('package', mine.data != null && offers.data !== undefined);
 
   let body: ReactNode = null;
   if (mine.isError || offers.isError) {
@@ -107,6 +111,7 @@ export function PackageOffers({
       <CurrentPackage pkg={pkg} expired={expired} now={now} />
       {only !== 'photos' ? (
         <OfferSection
+          tour="packageDays"
           title={t('daysTitle')}
           intro={t('daysIntro')}
           icon={<CalendarPlusIcon className="size-5" aria-hidden />}
@@ -117,6 +122,7 @@ export function PackageOffers({
       ) : null}
       {only !== 'days' ? (
         <OfferSection
+          tour="packagePhotos"
           title={t('photosTitle')}
           intro={t('photosIntro')}
           icon={<ImagePlusIcon className="size-5" aria-hidden />}
@@ -128,6 +134,7 @@ export function PackageOffers({
       ) : null}
       {only === undefined ? (
         <OfferSection
+          tour="packagePlans"
           title={t('plansTitle')}
           intro={t('plansIntro')}
           icon={<RefreshCwIcon className="size-5" aria-hidden />}
@@ -151,6 +158,7 @@ function CurrentPackage({ pkg, expired, now }: { pkg: MyPackage; expired: boolea
     <section
       aria-labelledby={heading}
       data-testid="current-package"
+      data-tour="packageCurrent"
       data-expired={expired}
       className="studio-card flex flex-wrap items-center gap-x-6 gap-y-3 p-4 sm:p-6"
     >
@@ -186,6 +194,7 @@ function CurrentPackage({ pkg, expired, now }: { pkg: MyPackage; expired: boolea
 }
 
 function OfferSection({
+  tour,
   title,
   intro,
   icon,
@@ -194,6 +203,7 @@ function OfferSection({
   dense,
   onChoose,
 }: {
+  tour: TourStepId;
   title: string;
   intro: string;
   icon: ReactNode;
@@ -207,7 +217,11 @@ function OfferSection({
   const heading = useId();
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby={heading} className="studio-card space-y-4 p-4 sm:p-6">
+    <section
+      aria-labelledby={heading}
+      data-tour={tour}
+      className="studio-card space-y-4 p-4 sm:p-6"
+    >
       <div className="space-y-1">
         <h2 id={heading} className="flex items-center gap-2 text-lg">
           {icon}

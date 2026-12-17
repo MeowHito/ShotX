@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { makeUser, SELF_ID } from '../../../test/fake-admin-api';
+import { FakeAdminApi, makeUser, SELF_ID } from '../../../test/fake-admin-api';
 import { renderWithProviders } from '../../../test/render';
 import { availableActions, UsersTable } from './users-table';
 
@@ -89,7 +89,7 @@ describe('UsersTable', () => {
     expect(me.getAllByText('–')).toHaveLength(4);
   });
 
-  it('shows photos used of the limit with storage underneath, and where recent uploads are', () => {
+  it('shows photos used of the limit with storage underneath, and how many uploads are ready', () => {
     const pkg = {
       code: 'd30',
       name: '30 Days',
@@ -125,8 +125,8 @@ describe('UsersTable', () => {
         lastUploadAt: '2026-11-09T20:00:00.000Z',
       },
     });
-    const quiet = makeUser({
-      email: 'quiet@example.com',
+    const empty = makeUser({
+      email: 'empty@example.com',
       uploads: {
         pendingSince: null,
         total: 0,
@@ -134,7 +134,7 @@ describe('UsersTable', () => {
         uploading: 0,
         processing: 0,
         failed: 0,
-        lastUploadAt: '2026-11-01T03:00:00.000Z',
+        lastUploadAt: null,
       },
     });
     // A backlog older than 24 hours says since when.
@@ -152,7 +152,7 @@ describe('UsersTable', () => {
     });
     renderWithProviders(
       <UsersTable
-        users={[busy, done, quiet, stuck, self]}
+        users={[busy, done, empty, stuck, self]}
         currentAdminId={SELF_ID}
         now={Date.parse('2026-11-10T00:00:00Z')}
         onAction={vi.fn()}
@@ -167,17 +167,58 @@ describe('UsersTable', () => {
     expect(b.getByText('รอประมวลผล 23')).toBeInTheDocument();
     expect(b.getByText('กำลังอัป 5')).toBeInTheDocument();
     expect(b.getByText('ไม่สำเร็จ 2')).toBeInTheDocument();
-    expect(b.getByText('ใน 24 ชม.')).toBeInTheDocument();
+    expect(b.getByText(/^ล่าสุด 10 พ\.ย\. 2569/)).toBeInTheDocument();
 
     const d = within(rowOf('done@example.com'));
     expect(d.getByText('ครบ 60/60')).toBeInTheDocument();
     expect(d.queryByText(/รอประมวลผล/)).toBeNull();
 
-    const q = within(rowOf('quiet@example.com'));
-    expect(q.getByText('ไม่มีอัปโหลดใน 24 ชม.')).toBeInTheDocument();
-    expect(q.getByText(/^ล่าสุด 1 พ\.ย\. 2569/)).toBeInTheDocument();
+    expect(within(rowOf('empty@example.com')).getByText('ยังไม่เคยอัปโหลด')).toBeInTheDocument();
 
-    expect(within(rowOf('stuck@example.com')).getByText(/^ตั้งแต่ 7 พ\.ย\. 2569/)).toBeInTheDocument();
+    expect(
+      within(rowOf('stuck@example.com')).getByText(/^ค้างตั้งแต่ 7 พ\.ย\. 2569/),
+    ).toBeInTheDocument();
+  });
+
+  it("lists the photographer's events and shows only the chosen one", async () => {
+    const user = userEvent.setup();
+    const counts = (ready: number, total: number) => ({
+      pendingSince: null,
+      total,
+      ready,
+      uploading: 0,
+      processing: 0,
+      failed: total - ready,
+      lastUploadAt: '2026-11-09T20:00:00.000Z',
+    });
+    const owner = makeUser({ name: 'Ying', email: 'ying@example.com', uploads: counts(950, 960) });
+    const api = new FakeAdminApi([owner]);
+    api.userEvents = {
+      events: [
+        { id: SELF_ID, name: 'City Run', createdAt: owner.createdAt, uploads: counts(700, 700) },
+      ],
+      outside: counts(250, 260),
+    };
+    renderWithProviders(
+      <UsersTable users={[owner]} currentAdminId={null} now={0} onAction={vi.fn()} />,
+      { fetch: api.fetch },
+    );
+    expect(api.calls).toHaveLength(0);
+    const arrow = screen.getByRole('button', { name: 'เลือกดูอีเวนต์ของ Ying' });
+    await user.click(arrow);
+    await user.click(await screen.findByRole('menuitemradio', { name: /City Run/ }));
+    const row = within(rowOf('ying@example.com'));
+    expect(row.getByText('City Run')).toBeInTheDocument();
+    expect(row.getByText('ครบ 700/700')).toBeInTheDocument();
+    expect(row.queryByText('พร้อมแล้ว 950/960')).toBeNull();
+
+    await user.click(arrow);
+    await user.click(await screen.findByRole('menuitemradio', { name: /นอกอีเวนต์/ }));
+    expect(row.getByText('พร้อมแล้ว 250/260')).toBeInTheDocument();
+
+    await user.click(arrow);
+    await user.click(await screen.findByRole('menuitemradio', { name: /ทุกอีเวนต์/ }));
+    expect(row.getByText('พร้อมแล้ว 950/960')).toBeInTheDocument();
   });
 
   it('shows the package, its expiry and photos used, unlimited without one, and self sign-ups', () => {

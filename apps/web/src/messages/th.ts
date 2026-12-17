@@ -20,6 +20,7 @@ import type {
   ZipJobViewStatus,
 } from '@shotx/shared';
 import type { SelfieIssue } from '../lib/face/quality-gate';
+import { tourTh } from './tour';
 
 /**
  * Thai UI copy (the default and, for now, only locale). Sections keyed by a shared enum use
@@ -1293,10 +1294,11 @@ export const th = {
       sourceHint: 'เลือกโฟลเดอร์ที่ Lightroom export รูปออกมา',
       chooseSource: 'เลือกโฟลเดอร์',
       changeSource: 'เปลี่ยนโฟลเดอร์',
-      destination: '2. อัปโหลดไปที่โฟลเดอร์ใน Snap',
-      chooseDestination: 'เลือกโฟลเดอร์ปลายทาง',
+      destination: '2. อีเวนต์ใน Snap ที่จะให้รูปเข้า',
+      destinationHint: 'เลือกก่อนว่าจะให้รูปเข้าอีเวนต์ไหน',
+      chooseDestination: 'เลือกอีเวนต์',
       destinationTitle: 'อัปโหลดรูปไปที่',
-      destinationConfirm: 'ใช้โฟลเดอร์นี้',
+      destinationConfirm: 'ใช้อีเวนต์นี้',
       includeSubfolders: 'รวมโฟลเดอร์ย่อยด้วย (สร้างโฟลเดอร์ย่อยแบบเดียวกันใน Snap)',
       includeExisting: 'อัปโหลดรูปที่มีอยู่ในโฟลเดอร์ตอนนี้ด้วย',
       includeExistingHint: 'ถ้าไม่เลือก จะอัปโหลดเฉพาะรูปที่ export เพิ่มหลังจากนี้',
@@ -2111,6 +2113,8 @@ export const th = {
       alt: 'QR Code ของลิงก์ {url}',
     },
   },
+  /** The studio's guided tours (ADR 0035); the texts are in messages/tour. */
+  tour: tourTh,
   drive: {
     root: 'อีเวนต์',
     breadcrumbLabel: 'ตำแหน่งอีเวนต์',
@@ -2191,6 +2195,7 @@ export const th = {
   upload: {
     title: 'อัปโหลด',
     chooseEventTitle: 'เลือกอีเวนต์ที่จะอัปโหลดเข้า',
+    chooseEventWhy: 'รูปต้องอยู่ในอีเวนต์ ลูกค้าถึงจะเห็นและสแกนหน้าหารูปเจอ',
     chooseEventFiles: 'เลือกอีเวนต์สำหรับ {count, number} ไฟล์นี้',
     chooseEventPick: 'เลือกไฟล์',
     chooseEventConfirm: 'อัปโหลดเข้าอีเวนต์นี้',

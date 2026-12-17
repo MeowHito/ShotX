@@ -18,6 +18,7 @@ import { useTranslations } from 'next-intl';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { useStudio } from '@/components/studio/studio-context';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
+import type { TourStepId } from '@/messages/tour';
 import { DesignPicker } from './design-picker';
 
 /** Thailand has no DST: end of a Bangkok day is always 23:59:59.999 at +07:00. */
@@ -49,8 +50,12 @@ export type ShareFormProps =
       showDesign?: boolean;
     };
 
-function Row({ children }: { children: ReactNode }) {
-  return <div className="flex items-start gap-3">{children}</div>;
+function Row({ children, tour }: { children: ReactNode; tour?: TourStepId }) {
+  return (
+    <div className="flex items-start gap-3" data-tour={tour}>
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -150,7 +155,7 @@ export function ShareForm(props: ShareFormProps) {
 
   return (
     <form onSubmit={(e) => void submit(e)} className="grid gap-4" noValidate>
-      <fieldset className="grid gap-2">
+      <fieldset className="grid gap-2" data-tour="editorMode">
         <legend className="mb-1 text-sm font-medium">{t('mode')}</legend>
         {modes.map((m) => (
           <label key={m} className="flex items-start gap-2 rounded-lg border p-3 text-sm">
@@ -170,7 +175,7 @@ export function ShareForm(props: ShareFormProps) {
         ) : null}
       </fieldset>
 
-      <Row>
+      <Row tour="editorDownload">
         <Checkbox
           id={`${id}-download`}
           checked={allowDownload}
@@ -216,7 +221,7 @@ export function ShareForm(props: ShareFormProps) {
         <p className="text-xs text-muted-foreground">{t('requireLoginUnavailable')}</p>
       )}
 
-      <Row>
+      <Row tour="editorPassword">
         <Checkbox
           id={`${id}-use-password`}
           checked={usePassword}
@@ -241,7 +246,7 @@ export function ShareForm(props: ShareFormProps) {
         </div>
       ) : null}
 
-      <Row>
+      <Row tour="editorExpiry">
         <Checkbox
           id={`${id}-use-expiry`}
           checked={useExpiry}
@@ -270,7 +275,7 @@ export function ShareForm(props: ShareFormProps) {
       )}
 
       {error !== null ? <Alert variant="destructive">{error}</Alert> : null}
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" disabled={busy} data-tour="editorSettingsSave">
         {props.kind === 'create' ? t('create') : t('save')}
       </Button>
     </form>

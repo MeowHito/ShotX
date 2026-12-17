@@ -144,7 +144,7 @@ export function EventCoverSection({ folder }: { folder: DriveFolder }) {
   }
 
   return (
-    <section className="grid gap-3" aria-labelledby={`${folder.id}-cover`}>
+    <section className="grid gap-3" aria-labelledby={`${folder.id}-cover`} data-tour="editorCover">
       <h3 id={`${folder.id}-cover`} className="text-sm font-semibold">
         {t('cover')}
       </h3>

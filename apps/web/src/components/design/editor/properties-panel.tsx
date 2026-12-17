@@ -62,6 +62,8 @@ export function PropertiesPanel() {
     <aside
       className="flex h-full min-h-0 w-72 shrink-0 flex-col gap-3 overflow-y-auto border-l bg-sidebar p-3"
       aria-label={t('title')}
+      data-tour="designerProperties"
+      data-tour-fixed=""
     >
       <h2 className="text-sm font-semibold">{t('title')}</h2>
       {selected.length === 0 ? (

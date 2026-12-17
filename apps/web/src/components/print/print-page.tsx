@@ -14,6 +14,7 @@ import { Alert, Button, Checkbox, cn, Input, Label } from '@shotx/ui';
 import { CheckIcon, PrinterIcon, XIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { usePageTour } from '@/components/tour/tour-context';
 import { isApiError } from '@/lib/api/errors';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
 import { printPhoto } from '@/lib/print/print-job';
@@ -77,6 +78,7 @@ export type PrintFn = typeof printPhoto;
 export function PrintOrdersPage({ print = printPhoto }: { print?: PrintFn }) {
   const t = useTranslations('printStudio');
   const settings = usePrintSettings();
+  usePageTour('print', settings.data !== undefined);
   return (
     <div className="w-full space-y-6">
       <div className="space-y-1">
@@ -138,7 +140,7 @@ function SettingsForm({ initial }: { initial: PrintSettings }) {
           update.mutate({ ...form, perDeviceLimit: limit }, { onSuccess: () => setSaved(true) });
         }}
       >
-        <label className="flex items-start gap-3">
+        <label className="flex items-start gap-3" data-tour="printEnable">
           <Checkbox
             checked={form.enabled}
             onCheckedChange={(v) => change({ enabled: v === true })}
@@ -150,7 +152,7 @@ function SettingsForm({ initial }: { initial: PrintSettings }) {
           </span>
         </label>
 
-        <fieldset className="grid gap-2">
+        <fieldset className="grid gap-2" data-tour="printApproval">
           <legend className="mb-2 text-sm font-medium">{tSet('approval')}</legend>
           {(['auto', 'manual'] as const).map((mode) => (
             <label
@@ -176,7 +178,7 @@ function SettingsForm({ initial }: { initial: PrintSettings }) {
           ))}
         </fieldset>
 
-        <div className="grid gap-1.5">
+        <div className="grid gap-1.5" data-tour="printLimit">
           <Label htmlFor={limitId}>{tSet('limit')}</Label>
           <Input
             id={limitId}
@@ -195,7 +197,7 @@ function SettingsForm({ initial }: { initial: PrintSettings }) {
           <p className="text-xs text-muted-foreground">{tSet('limitHint')}</p>
         </div>
 
-        <fieldset className="grid gap-2">
+        <fieldset className="grid gap-2" data-tour="printSizes">
           <legend className="mb-2 text-sm font-medium">{tSet('sizes')}</legend>
           <div className="grid grid-cols-2 gap-2">
             {PRINT_PAPER_SIZE_CODES.map((code) => (
@@ -273,7 +275,7 @@ function StationCard({ print }: { print: PrintFn }) {
   }, [on, next, run]);
 
   return (
-    <section className="studio-card space-y-3 p-4 sm:p-6">
+    <section className="studio-card space-y-3 p-4 sm:p-6" data-tour="printStation">
       <label className="flex items-start gap-3">
         <Checkbox
           checked={on}
@@ -309,7 +311,12 @@ function OrdersSection({ print }: { print: PrintFn }) {
   const counts = orders.data?.counts;
   return (
     <section className="studio-card min-w-0 space-y-4 p-4 sm:p-6">
-      <div role="tablist" aria-label={t('title')} className="flex flex-wrap gap-2">
+      <div
+        role="tablist"
+        aria-label={t('title')}
+        data-tour="printOrders"
+        className="flex flex-wrap gap-2"
+      >
         {PRINT_ORDER_STATUSES.map((status) => (
           <button
             key={status}

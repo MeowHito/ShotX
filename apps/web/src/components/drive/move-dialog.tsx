@@ -6,6 +6,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -26,6 +27,8 @@ export interface MoveDialogProps {
   /** Replace the move wording (the dialog also picks folder sync's destination). */
   title?: string;
   confirmLabel?: string;
+  /** A line under the title (the event list only). */
+  description?: string;
   /**
    * Pick one event from a flat list (folder sync's destination, owner 2026-12-15): a click selects
    * it, a double click or the confirm button uses it. Events have no sub-events to open.
@@ -48,7 +51,7 @@ export function MoveDialog(props: MoveDialogProps) {
 }
 
 /** The events (root folders) as one list to choose from. */
-function EventPicker({ onOpenChange, onMove, title, confirmLabel }: MoveDialogProps) {
+function EventPicker({ onOpenChange, onMove, title, confirmLabel, description }: MoveDialogProps) {
   const t = useTranslations();
   const describe = useErrorMessage();
   const [clicked, setSelected] = useState<{ id: string; name: string } | null>(null);
@@ -81,9 +84,13 @@ function EventPicker({ onOpenChange, onMove, title, confirmLabel }: MoveDialogPr
   }
 
   return (
-    <DialogContent closeLabel={t('common.close')} aria-describedby={undefined}>
+    <DialogContent
+      closeLabel={t('common.close')}
+      {...(description === undefined ? { 'aria-describedby': undefined } : {})}
+    >
       <DialogHeader>
         <DialogTitle>{title ?? t('move.title', { count: 0 })}</DialogTitle>
+        {description !== undefined ? <DialogDescription>{description}</DialogDescription> : null}
       </DialogHeader>
       <ul
         className="max-h-80 min-h-24 overflow-y-auto rounded-md border"

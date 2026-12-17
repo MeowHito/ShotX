@@ -16,6 +16,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { type ReactNode, useId, useState } from 'react';
 import { lastDays } from '@/components/drive/event-overview';
 import { folderHref } from '@/components/drive/paths';
+import { usePageTour } from '@/components/tour/tour-context';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
 import { useFormatBytes } from '@/lib/i18n/use-format';
 import { useShare, useShareStats } from '@/lib/studio/queries';
@@ -92,6 +93,7 @@ export function ShareDetails({ shareId }: { shareId: string }) {
   const range = days.slice(-count);
   const stats = useShareStats(shareId, { from: range[0], to: range.at(-1) });
   const target = share.data?.target;
+  usePageTour('stats', share.data !== undefined && stats.data !== undefined);
   const folderId = target?.type === 'folder' && !target.unavailable ? target.id : null;
 
   return (
@@ -130,6 +132,7 @@ export function ShareDetails({ shareId }: { shareId: string }) {
           <div
             role="radiogroup"
             aria-label={t('range')}
+            data-tour="statsRange"
             className="flex self-start rounded-xl border border-border bg-surface p-1 md:self-auto dark:border-white/5"
           >
             {DRIVE_STATS_DAYS.map((d) => (
@@ -212,7 +215,7 @@ function StatsBody({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
+      <div data-tour="statsTiles" className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
         <Tile
           label={t('visitors')}
           icon={<UsersIcon className="size-5" />}
@@ -354,6 +357,7 @@ function DailyChart({
   return (
     <section
       aria-labelledby={titleId}
+      data-tour="statsChart"
       className="studio-card min-w-0 space-y-4 p-3 sm:p-4 lg:col-span-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -470,7 +474,11 @@ function Journey({ totals }: { totals: ShareStatsValues }) {
     { id: 'downloaded', count: totals.uniqueDownloaders, fill: SERIES.downloads.fill },
   ] as const;
   return (
-    <section aria-labelledby={titleId} className="studio-card min-w-0 space-y-4 p-3 sm:p-4">
+    <section
+      aria-labelledby={titleId}
+      data-tour="statsJourney"
+      className="studio-card min-w-0 space-y-4 p-3 sm:p-4"
+    >
       <div className="space-y-1">
         <h2 id={titleId} className="text-base font-semibold">
           {t('journey.title')}

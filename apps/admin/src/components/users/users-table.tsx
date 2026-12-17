@@ -1,21 +1,24 @@
 'use client';
 
-import type { AdminUser } from '@shotx/shared';
+import type { AdminUploadCounts, AdminUser } from '@shotx/shared';
 import {
   Button,
   cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@shotx/ui';
-import { CircleCheckIcon, EllipsisIcon, Loader2Icon } from 'lucide-react';
+import { ChevronDownIcon, CircleCheckIcon, EllipsisIcon, Loader2Icon } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useTotpEnabled } from '@/components/admin-settings';
 import { useFormat } from '@/lib/i18n/use-format';
+import { useUserEvents } from '@/lib/users/queries';
 
 export type UserAction = 'rename' | 'resetPassword' | 'toggleStatus' | 'actAs';
 
@@ -190,37 +193,138 @@ function PhotosCell({
 
 const DAY_MS_24H = 24 * 60 * 60 * 1000;
 
+/** The picker's values beside the event ids. */
+const ALL_EVENTS = 'all';
+const OUTSIDE = 'outside';
+
 /**
- * Where the photographer's recent uploads are (owner 2026-12-16: "uploaded 60, 30/60 done, 30
- * waiting"): ready of all with a bar split by state (ready, waiting to be processed, still being
- * sent, failed) and the counts that aren't ready yet. Nothing in 24 hours: when the last one was.
+ * The photographer's uploads (owner 2026-12-17): every file in every event, and a small arrow that
+ * lists their events; choosing one shows only that event's numbers, until "all events".
  */
-function UploadsCell({ uploads, now }: { uploads: NonNullable<AdminUser['uploads']>; now: number }) {
+function UploadsCell({
+  user,
+  uploads,
+  now,
+}: {
+  user: AdminUser;
+  uploads: AdminUploadCounts;
+  now: number;
+}) {
+  const t = useTranslations('users.uploads');
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<string>(ALL_EVENTS);
+  const events = useUserEvents(user.id, open || chosen !== ALL_EVENTS);
+  const list = events.data?.events ?? [];
+  const outside = events.data?.outside ?? null;
+  const event = list.find((e) => e.id === chosen);
+  // A chosen event that is gone (deleted since) falls back to all of them.
+  const shown =
+    event !== undefined
+      ? { name: event.name, uploads: event.uploads }
+      : chosen === OUTSIDE && outside !== null
+        ? { name: t('outside'), uploads: outside }
+        : null;
+  const ready = (counts: AdminUploadCounts) => (
+    <span className="ml-auto shrink-0 pl-4 text-xs text-muted-foreground tabular-nums">
+      {t('readyOf', { ready: counts.ready, total: counts.total })}
+    </span>
+  );
+  return (
+    <div className="flex items-center gap-1">
+      <div className="min-w-44 flex-1">
+        {shown !== null ? (
+          <div
+            className="mb-1 max-w-52 truncate text-xs font-medium text-primary"
+            title={shown.name}
+          >
+            {shown.name}
+          </div>
+        ) : null}
+        <UploadCounts
+          uploads={shown?.uploads ?? uploads}
+          now={now}
+          empty={shown === null ? t('never') : t('emptyEvent')}
+        />
+      </div>
+      <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 shrink-0 text-muted-foreground"
+            aria-label={t('chooseEvent', { name: user.name ?? user.email ?? user.id })}
+            title={t('chooseEventHint')}
+          >
+            <ChevronDownIcon aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="max-h-80 w-80 max-w-[90vw] overflow-y-auto">
+          {events.isError ? (
+            <p className="px-2 py-3 text-sm text-destructive">{t('eventsFailed')}</p>
+          ) : events.data === undefined ? (
+            <p role="status" className="px-2 py-3 text-sm text-muted-foreground">
+              {t('eventsLoading')}
+            </p>
+          ) : (
+            <DropdownMenuRadioGroup
+              value={shown === null ? ALL_EVENTS : chosen}
+              onValueChange={setChosen}
+            >
+              <DropdownMenuRadioItem value={ALL_EVENTS}>
+                <span>{t('allEvents')}</span>
+                {ready(uploads)}
+              </DropdownMenuRadioItem>
+              <DropdownMenuSeparator />
+              {list.map((e) => (
+                <DropdownMenuRadioItem key={e.id} value={e.id}>
+                  <span className="min-w-0 truncate" title={e.name}>
+                    {e.name}
+                  </span>
+                  {ready(e.uploads)}
+                </DropdownMenuRadioItem>
+              ))}
+              {list.length === 0 ? (
+                <p className="px-2 py-2 text-sm text-muted-foreground">{t('noEvents')}</p>
+              ) : null}
+              {outside !== null ? (
+                <DropdownMenuRadioItem value={OUTSIDE}>
+                  <span className="min-w-0 truncate">{t('outside')}</span>
+                  {ready(outside)}
+                </DropdownMenuRadioItem>
+              ) : null}
+            </DropdownMenuRadioGroup>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+/**
+ * How far a set of files got: ready of all with a bar split by state (ready, waiting to be
+ * processed, still being sent, failed), the counts that aren't ready yet, and the last upload, or
+ * since when a backlog over a day old waits.
+ */
+function UploadCounts({
+  uploads,
+  now,
+  empty,
+}: {
+  uploads: AdminUploadCounts;
+  now: number;
+  /** Shown instead when there is no file. */
+  empty: string;
+}) {
   const t = useTranslations('users.uploads');
   const format = useFormat();
   const { total, ready, uploading, processing, failed } = uploads;
-  if (total === 0) {
-    return (
-      <div className="text-xs text-muted-foreground">
-        {uploads.lastUploadAt === null ? (
-          t('never')
-        ) : (
-          <>
-            <div>{t('none')}</div>
-            <div className="whitespace-nowrap">
-              {t('last', { date: format.dateTime(uploads.lastUploadAt) })}
-            </div>
-          </>
-        )}
-      </div>
-    );
-  }
+  if (total === 0) return <div className="text-xs text-muted-foreground">{empty}</div>;
   const pending = uploading + processing;
   const share = (n: number) => `${(n / total) * 100}%`;
-  const olderBacklog =
+  const stuck =
     uploads.pendingSince !== null && Date.parse(uploads.pendingSince) < now - DAY_MS_24H;
   return (
-    <div className="min-w-44 space-y-1.5">
+    <div className="space-y-1.5">
       <div className="flex items-center gap-1.5 text-sm whitespace-nowrap tabular-nums">
         {pending > 0 ? (
           <Loader2Icon className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
@@ -228,7 +332,7 @@ function UploadsCell({ uploads, now }: { uploads: NonNullable<AdminUser['uploads
           <CircleCheckIcon className="size-3.5 shrink-0 text-emerald-600" aria-hidden />
         ) : null}
         <span className="font-medium">
-          {pending > 0 ? t('progress', { ready, total }) : t('done', { ready, total })}
+          {ready < total ? t('progress', { ready, total }) : t('done', { ready, total })}
         </span>
       </div>
       <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -251,11 +355,15 @@ function UploadsCell({ uploads, now }: { uploads: NonNullable<AdminUser['uploads
         {failed > 0 ? (
           <span className="text-destructive">{t('failed', { count: failed })}</span>
         ) : null}
-        <span className="text-muted-foreground">
-          {olderBacklog && uploads.pendingSince !== null
-            ? t('windowSince', { date: format.dateTime(uploads.pendingSince) })
-            : t('window')}
-        </span>
+        {stuck && uploads.pendingSince !== null ? (
+          <span className="text-muted-foreground">
+            {t('pendingSince', { date: format.dateTime(uploads.pendingSince) })}
+          </span>
+        ) : uploads.lastUploadAt !== null ? (
+          <span className="text-muted-foreground">
+            {t('last', { date: format.dateTime(uploads.lastUploadAt) })}
+          </span>
+        ) : null}
       </div>
     </div>
   );
@@ -397,7 +505,7 @@ export function UsersTable({
                 </td>
                 <td className="px-4 py-3">
                   {user.uploads != null ? (
-                    <UploadsCell uploads={user.uploads} now={now} />
+                    <UploadsCell user={user} uploads={user.uploads} now={now} />
                   ) : (
                     tc('none')
                   )}

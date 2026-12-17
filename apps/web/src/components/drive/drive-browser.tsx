@@ -46,6 +46,7 @@ import {
 } from 'react';
 import { useApiClient } from '@/components/providers';
 import { useMediaQuery, useStudio } from '@/components/studio/studio-context';
+import { usePageTour } from '@/components/tour/tour-context';
 import { useUploads } from '@/components/upload/upload-context';
 import { UploadEventDialog } from '@/components/upload/upload-event-dialog';
 import { ShareDialog, type ShareTargetRef } from '@/components/shares/share-dialog';
@@ -213,6 +214,12 @@ export function DriveBrowser({
   // Owner 2026-12-04: the list rows show as much (QR, visitors, every action as an icon).
   const overview = folderId === null && wide;
   const fileItems = items.filter((i) => i.kind === 'file');
+  // ADR 0035: how this page works; the card's or the photos' part once there is one.
+  usePageTour(
+    folderId === null ? 'events' : 'event',
+    !listing.isPending && !listing.isError,
+    folderId === null ? allEvents.length > 0 : fileItems.length > 0,
+  );
   const uploadsBlocked = usage.data?.uploadsBlockedBy ?? null;
   const selection = [...selected.values()];
   const location = listing.folder?.name ?? t('drive.root');
@@ -862,6 +869,7 @@ export function DriveBrowser({
       <ItemMenus
         targets={targets}
         label={t('drive.itemActions', { name: item.name })}
+        tour={item.kind === 'folder' ? 'cardMenu' : 'eventFileMenu'}
         title={targets.length > 1 ? t('itemMenu.selection', { count: targets.length }) : item.name}
       >
         {(kebab) => (
@@ -950,6 +958,7 @@ export function DriveBrowser({
                 variant="secondary"
                 className="h-11 sm:h-10"
                 disabled={uploadsBlocked !== null}
+                data-tour="uploadFirst"
                 onClick={() => studio.run('uploadFiles')}
               >
                 <CloudUploadIcon className="text-primary dark:text-cyan-300" aria-hidden />
@@ -958,6 +967,7 @@ export function DriveBrowser({
               <Button
                 type="button"
                 className="h-11 shadow-featured sm:h-10"
+                data-tour="newEvent"
                 onClick={() => studio.run('newFolder')}
               >
                 <PlusIcon aria-hidden />
@@ -975,6 +985,7 @@ export function DriveBrowser({
                 variant="secondary"
                 className="h-11 sm:h-10"
                 disabled={uploadsBlocked !== null}
+                data-tour="eventUpload"
                 onClick={() => studio.run('uploadFiles')}
               >
                 <CloudUploadIcon className="text-primary dark:text-cyan-300" aria-hidden />
@@ -1123,7 +1134,10 @@ export function DriveBrowser({
               <section aria-label={t('event.events')} className="space-y-3">
                 {folderId === null ? (
                   // ADR 0024: filter tabs by link status, a name filter and the view toggle.
-                  <div className="studio-card flex flex-col gap-2 p-2 lg:flex-row lg:items-center lg:justify-between">
+                  <div
+                    data-tour="filter"
+                    className="studio-card flex flex-col gap-2 p-2 lg:flex-row lg:items-center lg:justify-between"
+                  >
                     <div
                       role="radiogroup"
                       aria-label={t('events.filterLabel')}

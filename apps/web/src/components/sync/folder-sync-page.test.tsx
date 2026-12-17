@@ -41,6 +41,7 @@ function renderPage(
   options: { store?: SyncStore; makePrepare?: (s: WatermarkSettings) => Promise<SyncPrepare> } = {},
 ) {
   const api = new FakeApi({ role: 'photographer' });
+  api.addFolder('City Run');
   return renderWithProviders(
     <FolderSyncProvider
       config={CONFIG}
@@ -73,7 +74,7 @@ describe('FolderSyncPage', () => {
     expect(await screen.findByTestId('sync-unsupported')).toHaveTextContent(t.unsupportedTitle);
   });
 
-  it('sets up a sync: computer folder, Snap folder, start', async () => {
+  it('sets up a sync: computer folder, event (required), start', async () => {
     const user = userEvent.setup();
     const picker = vi.fn(() => Promise.resolve(emptyFolder('Lightroom Export')));
     (window as { showDirectoryPicker?: unknown }).showDirectoryPicker = picker;
@@ -81,11 +82,19 @@ describe('FolderSyncPage', () => {
 
     const start = await screen.findByRole('button', { name: t.setup.start });
     expect(start).toBeDisabled();
-    expect(screen.getByTestId('sync-destination')).toHaveTextContent(th.drive.root);
+    expect(screen.queryByTestId('sync-destination')).not.toBeInTheDocument();
+    expect(screen.getByText(t.setup.destinationHint)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: t.setup.chooseSource }));
     expect(picker).toHaveBeenCalledWith(expect.objectContaining({ mode: 'read' }));
     expect(await screen.findByTestId('sync-source')).toHaveTextContent('Lightroom Export');
+
+    // Photos outside an event show on no share page: no start before one is chosen.
+    expect(start).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: t.setup.chooseDestination }));
+    await user.click(await screen.findByRole('button', { name: 'City Run' }));
+    await user.click(screen.getByRole('button', { name: t.setup.destinationConfirm }));
+    expect(await screen.findByTestId('sync-destination')).toHaveTextContent('City Run');
 
     await user.click(start);
     await waitFor(() =>

@@ -9,6 +9,7 @@ import { DetailsPanel } from '@/components/drive/details-panel';
 import { DriveGrid } from '@/components/drive/drive-grid';
 import { ItemCard } from '@/components/drive/item-card';
 import { RenameFilesDialog } from '@/components/drive/rename-files-dialog';
+import { usePageTour } from '@/components/tour/tour-context';
 import { itemRef, useRecent, useRestoreItems, useTrashItems } from '@/lib/drive/queries';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
 import { clickSelect } from '@/lib/studio/selection';
@@ -59,6 +60,7 @@ export function RecentView() {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [renaming, setRenaming] = useState<DriveFile[] | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  usePageTour('recent', recent.items.length > 0);
 
   // Files that left the list (trashed elsewhere, a refetch) drop out of the selection.
   const selection = recent.items.filter((f) => selectedIds.has(f.id));
@@ -126,6 +128,7 @@ export function RecentView() {
             variant="outline"
             size="sm"
             className="h-11 sm:h-9"
+            data-tour="recentSelectAll"
             onClick={() =>
               allSelected
                 ? clearSelection()
@@ -249,7 +252,8 @@ export function RecentView() {
               onPrimaryClick={(event) => {
                 event.preventDefault();
                 if (event.shiftKey) select(file, true);
-                else if (selection.length > 0 || event.metaKey || event.ctrlKey) select(file, false);
+                else if (selection.length > 0 || event.metaKey || event.ctrlKey)
+                  select(file, false);
                 else setDetails(file);
               }}
               onPreview={() => setDetails(file)}

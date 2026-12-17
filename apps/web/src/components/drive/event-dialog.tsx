@@ -26,6 +26,8 @@ import { LinkDesignPicker } from '@/components/shares/link-design-picker';
 import { LinkDisplayPicker } from '@/components/shares/link-display-picker';
 import { ShareForm } from '@/components/shares/share-form';
 import { SavedToast } from '@/components/studio/saved-toast';
+import { TourButton } from '@/components/tour/tour-button';
+import { usePageTour } from '@/components/tour/tour-context';
 import { useCreateEventLink } from '@/lib/drive/event-link';
 import { readableUrl } from '@/lib/share/readable-url';
 import { useRenameItem } from '@/lib/drive/queries';
@@ -88,9 +90,10 @@ function EventEditor({
   return (
     <>
       <DialogHeader className="min-w-0 border-b bg-background px-4 py-3.5 pr-14 sm:px-8">
-        <div className="mx-auto flex w-full max-w-3xl min-w-0 items-baseline gap-3">
+        <div className="mx-auto flex w-full max-w-3xl min-w-0 items-center gap-3">
           <DialogTitle className="shrink-0">{t('event.dialog.title')}</DialogTitle>
           <span className="truncate text-sm text-muted-foreground">{folder.name}</span>
+          <TourButton className="-my-2 ml-auto" />
         </div>
       </DialogHeader>
       <div className="min-w-0 overflow-x-hidden overflow-y-auto">
@@ -106,8 +109,11 @@ function EventEditor({
           <LinkSection folder={folder} onPublishedChange={onPublishedChange} />
         </div>
       </div>
-      <div className="flex justify-end border-t bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
-        <Button type="submit" form={formId} disabled={rename.isPending}>
+      <div
+        data-tour-fixed=""
+        className="flex justify-end border-t bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8"
+      >
+        <Button type="submit" form={formId} disabled={rename.isPending} data-tour="editorSave">
           {rename.isPending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
           {t('event.dialog.save')}
         </Button>
@@ -173,7 +179,7 @@ function DetailsSection({
       noValidate
     >
       <h3 className="text-sm font-semibold">{td('details')}</h3>
-      <div className="grid gap-2">
+      <div className="grid gap-2" data-tour="editorName">
         <Label htmlFor={`${id}-name`}>{td('name')}</Label>
         <Input
           id={`${id}-name`}
@@ -217,6 +223,8 @@ function LinkSection({
   const tf = useTranslations('shareForm');
   const link = eventLink(shares.items);
   const faceSearchEnabled = me.data?.features.faceSearch ?? false;
+  // ADR 0035: how the editor works, once everything in it shows.
+  usePageTour('editor', link !== null);
 
   // No link yet (an older event, or making it with the event failed): make it now, once.
   const needsLink = !shares.isPending && !shares.isError && link === null;
@@ -288,7 +296,10 @@ function LinkSection({
             </Alert>
           ) : null}
           {link !== null ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border bg-sidebar p-2 pl-3">
+            <div
+              data-tour="editorLink"
+              className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border bg-sidebar p-2 pl-3"
+            >
               {/* Thai shown as Thai; the copy button copies the escaped URL every app links. */}
               <span
                 className="min-w-0 flex-1 basis-48 truncate text-sm select-all"
@@ -351,13 +362,13 @@ function LinkSection({
             </section>
           </Panel>
           <Panel>
-            <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            <section data-tour="editorDesign" className="grid grid-cols-[minmax(0,1fr)] gap-3">
               <h3 className="text-sm font-semibold">{te('dialog.design')}</h3>
               <LinkDesignPicker share={link} />
             </section>
           </Panel>
           <Panel>
-            <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            <section data-tour="editorDisplay" className="grid grid-cols-[minmax(0,1fr)] gap-3">
               <h3 className="text-sm font-semibold">{te('dialog.display')}</h3>
               <LinkDisplayPicker share={link} />
             </section>

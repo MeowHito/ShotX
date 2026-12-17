@@ -1,4 +1,5 @@
 import type { StudioMessages } from './public';
+import { tourZh } from './tour';
 
 /** Simplified Chinese for home, pricing, login, password, settings and the studio. */
 export const zhStudio: StudioMessages = {
@@ -731,10 +732,11 @@ export const zhStudio: StudioMessages = {
       sourceHint: '选择 Lightroom 导出照片的文件夹',
       chooseSource: '选择文件夹',
       changeSource: '更换文件夹',
-      destination: '2. 上传到 Snap 的文件夹',
-      chooseDestination: '选择目标文件夹',
+      destination: '2. 照片要进入的 Snap 活动',
+      destinationHint: '请先选择照片要进入哪个活动',
+      chooseDestination: '选择活动',
       destinationTitle: '上传照片到',
-      destinationConfirm: '使用此文件夹',
+      destinationConfirm: '使用此活动',
       includeSubfolders: '包含子文件夹（在 Snap 中创建相同的子文件夹）',
       includeExisting: '同时上传文件夹中现有的照片',
       includeExistingHint: '不勾选：只上传从现在起新导出的照片',
@@ -1337,6 +1339,7 @@ export const zhStudio: StudioMessages = {
       alt: '链接 {url} 的二维码',
     },
   },
+  tour: tourZh,
   drive: {
     root: '活动',
     breadcrumbLabel: '活动位置',
@@ -1436,6 +1439,7 @@ export const zhStudio: StudioMessages = {
   upload: {
     title: '上传',
     chooseEventTitle: '选择要上传到的活动',
+    chooseEventWhy: '只有放在活动里的照片，来宾才能看到并通过人脸找到。',
     chooseEventFiles: '为这 {count, number} 个文件选择活动',
     chooseEventPick: '选择文件',
     chooseEventConfirm: '上传到此活动',
