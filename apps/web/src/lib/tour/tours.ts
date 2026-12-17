@@ -121,7 +121,14 @@ export const TOURS: Record<TourPage, readonly TourPart[]> = {
       steps: [step('statsTiles'), step('statsChart'), step('statsJourney'), step('statsRange')],
     },
   ],
-  recent: [{ id: 'recent', steps: [step('recentIntro', null), step('recentSelectAll')] }],
+  recent: [
+    { id: 'recent', steps: [step('recentIntro', null), step('recentSelectAll')] },
+    {
+      id: 'recent.status',
+      needs: 'recentStatus',
+      steps: [step('recentStatus'), step('recentEvent')],
+    },
+  ],
   designs: [
     { id: 'designs.create', steps: [step('designsCreate')] },
     {

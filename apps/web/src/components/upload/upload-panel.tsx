@@ -4,7 +4,7 @@ import { Button, Progress } from '@shotx/ui';
 import { CheckCircle2Icon, RotateCcwIcon, XCircleIcon, XIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
-import { type UploadEntry, useUploads } from './upload-context';
+import { countEntries, type UploadEntry, useUploads } from './upload-context';
 
 function EntryRow({ entry }: { entry: UploadEntry }) {
   const t = useTranslations('upload');
@@ -62,12 +62,16 @@ function EntryRow({ entry }: { entry: UploadEntry }) {
   );
 }
 
-/** Upload queue: progress, Thai error messages, cancel (aborts and frees the quota) and retry. */
+/** The order of the list: what needs the photographer first, what is done last. */
+const ORDER = { error: 0, rejected: 0, uploading: 1, queued: 2, complete: 3 } as const;
+
+/** Upload queue: how many arrived, are on their way and failed; progress, Thai error messages, cancel (aborts and frees the quota) and retry. */
 export function UploadPanel() {
   const t = useTranslations('upload');
-  const { entries, clearFinished } = useUploads();
+  const { entries, clearFinished, retryAll } = useUploads();
   if (entries.length === 0) return null;
-  const done = entries.filter((e) => e.status === 'complete').length;
+  const { done, pending, failed, retryable } = countEntries(entries);
+  const sorted = [...entries].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
   return (
     <section
       aria-label={t('title')}
@@ -79,8 +83,28 @@ export function UploadPanel() {
           {t('summary', { done, total: entries.length })}
         </span>
       </div>
+      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium tabular-nums">
+        <span className="text-green-700 dark:text-green-400">
+          {t('counts.done', { count: done })}
+        </span>
+        {pending > 0 ? (
+          <span className="text-blue-700 dark:text-blue-400">
+            {t('counts.pending', { count: pending })}
+          </span>
+        ) : null}
+        {failed > 0 ? (
+          <span className="text-destructive">{t('counts.failed', { count: failed })}</span>
+        ) : null}
+      </p>
+      {pending > 0 ? <p className="mt-1 text-xs text-muted-foreground">{t('keepOpen')}</p> : null}
+      {retryable > 1 ? (
+        <Button variant="outline" size="sm" className="mt-2 w-full" onClick={retryAll}>
+          <RotateCcwIcon aria-hidden />
+          {t('retryAll', { count: retryable })}
+        </Button>
+      ) : null}
       <ul className="divide-y">
-        {entries.map((entry) => (
+        {sorted.map((entry) => (
           <EntryRow key={entry.id} entry={entry} />
         ))}
       </ul>

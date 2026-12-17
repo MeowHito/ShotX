@@ -246,6 +246,7 @@ describe('route table', () => {
       'POST /drive/folders/:id/download',
       'GET /drive/zip-jobs/:id',
       'GET /drive/recent',
+      'GET /drive/uploads',
       'GET /drive/stats',
       'GET /drive/search',
       'GET /drive/files/:id',

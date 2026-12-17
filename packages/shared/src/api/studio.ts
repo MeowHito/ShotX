@@ -101,16 +101,73 @@ export type OwnerZipJobResponse = z.output<typeof ownerZipJobResponseSchema>;
  * "ล่าสุด": the caller's live files newest first (ORDER BY id DESC: ids are uuidv7, so creation
  * order; cursors of phase `recent`). Only `processing` and `ready` files (not uploads in progress,
  * not failed ones). `limit` defaults to DRIVE_RECENT_PAGE_SIZE. Items carry signed thumb/preview/
- * poster URLs like children listings.
+ * poster URLs like children listings, and the event each is in (ADR 0036; null: outside every
+ * event, so on no share page). `event` narrows the list to one event (subfolders included: the
+ * order of its share page) or to the files outside events; an unknown event is NOT_FOUND.
  */
-export const listRecentQuerySchema = z.object({ cursor: cursorSchema, limit: limitSchema });
+export const DRIVE_OUTSIDE_EVENTS = 'outside';
+const eventFilterSchema = z.union([idSchema, z.literal(DRIVE_OUTSIDE_EVENTS)]).optional();
+
+export const listRecentQuerySchema = z.object({
+  cursor: cursorSchema,
+  limit: limitSchema,
+  event: eventFilterSchema,
+});
 export type ListRecentQuery = z.input<typeof listRecentQuerySchema>;
 
+const eventRefSchema = folderAncestorSchema.nullable();
+
+export const recentFileSchema = driveFileSchema.extend({ event: eventRefSchema });
+export type RecentFile = z.output<typeof recentFileSchema>;
+
 export const listRecentResponseSchema = z.object({
-  items: z.array(driveFileSchema),
+  items: z.array(recentFileSchema),
   nextCursor: z.string().nullable(),
 });
 export type ListRecentResponse = z.output<typeof listRecentResponseSchema>;
+
+// --- GET /drive/uploads ------------------------------------------------------------------------
+
+/** Most entries of `problems` (newest first); `counts` always covers all of them. */
+export const DRIVE_UPLOAD_PROBLEMS_MAX = 200;
+
+/**
+ * ADR 0036: how the caller's uploads went, so a photographer sees what arrived and what to send
+ * again. `event` as for GET /drive/recent. Live files only.
+ *
+ * - `unfinished`: the bytes never all arrived (UPLOAD_STALLED_AFTER_SECONDS for photos, the end of
+ *   the upload session for videos). The nightly reconciliation removes these rows.
+ * - `failed`: the file arrived and was refused (not a photo or video, or broken).
+ * - `uploadedAgain`: a ready file of the same size and camera name exists, so nothing is missing.
+ */
+export const driveUploadsQuerySchema = z.object({ event: eventFilterSchema });
+export type DriveUploadsQuery = z.input<typeof driveUploadsQuerySchema>;
+
+const countSchema = z.number().int().nonnegative();
+export const driveUploadProblemSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  sizeBytes: byteCountSchema,
+  createdAt: isoDateTimeSchema,
+  event: eventRefSchema,
+  reason: z.enum(['unfinished', 'failed']),
+  uploadedAgain: z.boolean(),
+});
+export type DriveUploadProblem = z.output<typeof driveUploadProblemSchema>;
+
+export const driveUploadsResponseSchema = z.object({
+  counts: z.object({
+    ready: countSchema,
+    processing: countSchema,
+    uploading: countSchema,
+    unfinished: countSchema,
+    failed: countSchema,
+  }),
+  /** Ready and processing files outside every event, whatever `event` says. */
+  outside: countSchema,
+  problems: z.array(driveUploadProblemSchema),
+});
+export type DriveUploadsResponse = z.output<typeof driveUploadsResponseSchema>;
 
 // --- GET /drive/stats --------------------------------------------------------------------------
 

@@ -317,8 +317,6 @@ export const th = {
   statuses,
   users: {
     title: 'ผู้ใช้',
-    description:
-      'สร้างและจัดการบัญชีแอดมินและตากล้อง ตากล้องจ่ายเงินสดกับเจ้าของแล้วจึงสร้างบัญชีให้',
     create: 'สร้างผู้ใช้',
     search: 'ค้นหาด้วยอีเมลหรือชื่อ',
     searchSubmit: 'ค้นหา',
@@ -359,6 +357,7 @@ export const th = {
       done: 'ครบ {ready, number}/{total, number}',
       processing: 'รอประมวลผล {count, number}',
       uploading: 'กำลังอัป {count, number}',
+      unfinished: 'อัปไม่จบ {count, number}',
       failed: 'ไม่สำเร็จ {count, number}',
       pendingSince: 'ค้างตั้งแต่ {date}',
       chooseEvent: 'เลือกดูอีเวนต์ของ {name}',

@@ -290,6 +290,56 @@ describe('recent and search pages', () => {
     expect(fake.callsTo(DRIVE_ROUTES.recent)[0]?.prefix).toBe('/bff');
   });
 
+  it('ADR 0036: ล่าสุด counts the uploads, lists what failed and shows one event', async () => {
+    const user = userEvent.setup();
+    const fake = new FakeApi();
+    const run = fake.addFolder('Run');
+    const party = fake.addFolder('Party');
+    fake.addFile('run.jpg', run.id);
+    fake.addFile('party.jpg', party.id);
+    fake.addFile('lonely.jpg');
+    const lost = fake.addFile('lost.jpg', run.id, { status: 'uploading', sizeBytes: 5 });
+    const twice = fake.addFile('run.jpg', run.id, { status: 'uploading' });
+    const bad = fake.addFile('bad.jpg', run.id, { status: 'failed' });
+    fake.uploads.set(lost.id, { file: lost, partCount: 1 } as never);
+    fake.unfinished.add(lost.id).add(twice.id);
+    renderWithProviders(<RecentView />, { api: apiClientFor(fake.fetch) });
+
+    const failed = await screen.findByRole('button', { name: /^ไม่สำเร็จ\s*3/ });
+    expect(screen.getByRole('button', { name: /^อัปสำเร็จ\s*3/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const list = await screen.findByRole('list', { name: th.recent.title });
+    const names = () =>
+      within(screen.getByRole('list', { name: th.recent.title }))
+        .getAllByTitle(/\.jpg$/)
+        .map((e) => e.textContent);
+    expect(within(list).getByText(th.recent.outside)).toBeInTheDocument();
+    expect(screen.getByText(/มี 1 ไฟล์อยู่นอกอีเวนต์/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(th.recent.event), 'Run');
+    await waitFor(() => expect(names()).toEqual(['run.jpg']));
+    expect(screen.queryByText(/มี 1 ไฟล์อยู่นอกอีเวนต์/)).toBeNull();
+    await user.selectOptions(screen.getByLabelText(th.recent.event), '');
+    await waitFor(() => expect(names()).toHaveLength(3));
+
+    await user.click(failed);
+    const problems = await screen.findByRole('region', { name: th.recent.problems.title });
+    const row = (name: string) => within(within(problems).getByText(name).closest('li')!);
+    expect(row('lost.jpg').getByText(th.recent.problems.sendAgain)).toBeInTheDocument();
+    expect(row('run.jpg').getByText(th.recent.problems.have)).toBeInTheDocument();
+    expect(row('bad.jpg').getByText(new RegExp(th.recent.problems.failed))).toBeInTheDocument();
+
+    const remove = (name: string) =>
+      row(name).getByRole('button', { name: `เอา ${name} ออกจากรายการ` });
+    await user.click(remove('bad.jpg'));
+    await waitFor(() => expect(fake.files.get(bad.id)?.deletedAt).not.toBeNull());
+    await user.click(remove('lost.jpg'));
+    await waitFor(() => expect(fake.files.has(lost.id)).toBe(false));
+    await waitFor(() => expect(within(problems).queryByText('lost.jpg')).toBeNull());
+  });
+
   it('ADR 0023: ล่าสุด selects all, renames them name(1), name(2)… newest first, and deletes', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();

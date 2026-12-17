@@ -1,6 +1,6 @@
 'use client';
 
-import { DRIVE_ITEMS_BATCH_MAX, type DriveFile } from '@shotx/shared';
+import { DRIVE_ITEMS_BATCH_MAX, DRIVE_OUTSIDE_EVENTS, type DriveFile } from '@shotx/shared';
 import { Alert, Button, cn, Skeleton } from '@shotx/ui';
 import { CheckSquareIcon, PencilIcon, SquareIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -10,11 +10,25 @@ import { DriveGrid } from '@/components/drive/drive-grid';
 import { ItemCard } from '@/components/drive/item-card';
 import { RenameFilesDialog } from '@/components/drive/rename-files-dialog';
 import { usePageTour } from '@/components/tour/tour-context';
-import { itemRef, useRecent, useRestoreItems, useTrashItems } from '@/lib/drive/queries';
+import {
+  itemRef,
+  useRecent,
+  useRestoreItems,
+  useTrashItems,
+  useUploadStatus,
+} from '@/lib/drive/queries';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
 import { clickSelect } from '@/lib/studio/selection';
 import { useLayoutPreference } from '@/lib/studio/view-preference';
+import { countEntries, useUploads } from '../upload/upload-context';
 import { useStudio } from './studio-context';
+import {
+  EventFilter,
+  OutsideNotice,
+  type RecentTab,
+  UploadProblems,
+  UploadStatusTiles,
+} from './upload-status';
 
 type Notice = {
   kind: 'info' | 'error';
@@ -45,14 +59,23 @@ export function GridSkeleton({ count = 10 }: { count?: number }) {
  * Recent (studio.recent): the newest files (GET /drive/recent). ADR 0023: files can be selected
  * (checkbox, or a tap once something is selected; "select all" takes every loaded file), renamed
  * together (RenameFilesDialog: name(1), name(2), … newest first) and moved to the trash with
- * undo. A tap with nothing selected opens the file's details.
+ * undo. A tap with nothing selected opens the file's details. ADR 0036: above them, how many
+ * uploads arrived, are on their way and didn't make it (with the list of those), one event at a
+ * time if wanted, and which photos are outside every event.
  */
 export function RecentView() {
   const t = useTranslations();
   const format = useFormatter();
   const describe = useErrorMessage();
   const studio = useStudio();
-  const recent = useRecent({ processingPollMs: studio.config.processingPollMs });
+  const { processingPollMs } = studio.config;
+  const { entries } = useUploads();
+  const uploading = countEntries(entries).pending > 0;
+  const [event, setEvent] = useState<string | null>(null);
+  const [tab, setTab] = useState<RecentTab>('photos');
+  const recent = useRecent({ processingPollMs, event, uploading });
+  const status = useUploadStatus({ processingPollMs, event, uploading });
+  const outside = status.data?.outside ?? 0;
   const trashItems = useTrashItems();
   const restoreItems = useRestoreItems();
   const [layout] = useLayoutPreference();
@@ -113,6 +136,14 @@ export function RecentView() {
     }
   }
 
+  const uploadedAt = (file: DriveFile) =>
+    format.dateTime(new Date(file.createdAt), { dateStyle: 'medium', timeStyle: 'short' });
+
+  function showEvent(next: string | null) {
+    setEvent(next);
+    clearSelection();
+  }
+
   return (
     <div className={cn('space-y-4', selection.length > 0 && 'pb-24 sm:pb-0')}>
       <header className="flex flex-wrap items-end justify-between gap-2">
@@ -122,7 +153,7 @@ export function RecentView() {
           </h1>
           <p className="text-sm text-muted-foreground">{t('recent.description')}</p>
         </div>
-        {recent.items.length > 0 ? (
+        {tab === 'photos' && recent.items.length > 0 ? (
           <Button
             type="button"
             variant="outline"
@@ -140,6 +171,21 @@ export function RecentView() {
           </Button>
         ) : null}
       </header>
+
+      {status.data !== undefined ? (
+        <UploadStatusTiles
+          data={status.data}
+          tab={tab}
+          onTab={(next) => {
+            setTab(next);
+            clearSelection();
+          }}
+        />
+      ) : null}
+      <EventFilter value={event} outside={outside} onChange={showEvent} />
+      {tab === 'photos' && event === null && outside > 0 ? (
+        <OutsideNotice count={outside} onShow={() => showEvent(DRIVE_OUTSIDE_EVENTS)} />
+      ) : null}
 
       {notice !== null ? (
         <Alert
@@ -216,7 +262,9 @@ export function RecentView() {
         </div>
       ) : null}
 
-      {recent.isError ? (
+      {tab === 'problems' && status.data !== undefined ? (
+        <UploadProblems data={status.data} />
+      ) : recent.isError ? (
         <Alert variant="destructive" className="flex items-center justify-between gap-2">
           <span>
             {t('recent.loadError')}: {describe(recent.error)}
@@ -237,6 +285,9 @@ export function RecentView() {
           items={recent.items}
           layout={layout}
           label={t('recent.title')}
+          // Three lines under each picture: the name, its event and when it was uploaded.
+          captionPx={84}
+          listRowPx={76}
           loadingMoreLabel={t('drive.loadingMore')}
           hasNextPage={recent.hasNextPage}
           isFetchingNextPage={recent.isFetchingNextPage}
@@ -258,9 +309,25 @@ export function RecentView() {
               }}
               onPreview={() => setDetails(file)}
               href={null}
-              subtitle={t('recent.uploadedAt', {
-                date: format.dateTime(new Date(file.createdAt), { dateStyle: 'medium' }),
-              })}
+              subtitle={
+                <>
+                  <span
+                    className={cn(
+                      'block truncate',
+                      file.event === null && 'font-medium text-amber-700 dark:text-amber-400',
+                    )}
+                    title={file.event?.name}
+                  >
+                    {file.event?.name ?? t('recent.outside')}
+                  </span>
+                  <span
+                    className="block truncate"
+                    title={t('recent.uploadedAt', { date: uploadedAt(file) })}
+                  >
+                    {uploadedAt(file)}
+                  </span>
+                </>
+              }
             />
           )}
         />

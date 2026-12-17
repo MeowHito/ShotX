@@ -17,8 +17,11 @@ import {
   downloadObject,
   type DriveCursor,
   driveNameKey,
+  DRIVE_OUTSIDE_EVENTS,
   DRIVE_STATS_DEFAULT_DAYS,
+  DRIVE_UPLOAD_PROBLEMS_MAX,
   type DriveStatsResponse,
+  type DriveUploadsResponse,
   driveSearchPattern,
   encodeDriveCursor,
   fileCopyMessageSchema,
@@ -41,7 +44,8 @@ import {
   uniqueZipEntryPaths,
   type ZipJobView,
 } from '@shotx/shared';
-import { and, desc, eq, gte, inArray, isNull, lt, ne, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import { recordActivity } from '../activity/activity';
 import { type ApiConfig, apiSendsMediaJobs } from '../config';
@@ -69,6 +73,7 @@ import { ancestorsOf, liveFolder, newId, pathFolderIds } from './folders';
 import { mediaBacklogPriority } from './media-backlog';
 import { DriveFileMapper, toDriveFolder } from './media-urls';
 import { withFreeName } from './names';
+import { cameraName, unfinishedUpload } from './upload-state';
 
 // Drive-style studio (Wave 7, api/studio in @shotx/shared): copy, owner folder zips, recent,
 // search and item info. Every query filters by owner_id = the caller (PhotographerGuard), so other
@@ -618,9 +623,38 @@ export class StudioService {
 
   // --- GET /drive/recent -----------------------------------------------------------------------
 
+  /** Files of one event (its subfolders included), or outside every event; undefined: all. */
+  private async inEvent(ownerId: string, event: string | undefined): Promise<SQL | undefined> {
+    if (event === undefined) return undefined;
+    if (event === DRIVE_OUTSIDE_EVENTS) return isNull(files.folderId);
+    const folder = await liveFolder(this.db, ownerId, event);
+    if (folder === null) throw notFound('Event');
+    return fileInSubtree(ownerId, folder.path, true);
+  }
+
+  /** The event (root folder) of each folder id. */
+  private async eventsOf(ownerId: string, folderIds: readonly (string | null)[]) {
+    const ids = [...new Set(folderIds.filter((id) => id !== null))];
+    if (ids.length === 0) return new Map<string, { id: string; name: string }>();
+    const root = alias(folders, 'root');
+    const found = await this.db
+      .select({ folderId: folders.id, id: root.id, name: root.name })
+      .from(folders)
+      .innerJoin(
+        root,
+        and(eq(root.ownerId, folders.ownerId), sql`${root.path} = subpath(${folders.path}, 0, 1)`),
+      )
+      .where(and(eq(folders.ownerId, ownerId), inArray(folders.id, ids)));
+    return new Map(found.map(({ folderId, ...event }) => [folderId, event]));
+  }
+
   async recent(
     ownerId: string,
-    query: { cursor?: string | undefined; limit?: number | undefined },
+    query: {
+      cursor?: string | undefined;
+      limit?: number | undefined;
+      event?: string | undefined;
+    },
   ): Promise<ListRecentResponse> {
     const limit = query.limit ?? this.config.drive.recentPageSize;
     let after: DriveCursor | null = null;
@@ -638,6 +672,7 @@ export class StudioService {
           eq(files.ownerId, ownerId),
           isNull(files.deletedAt),
           inArray(files.status, [...SHOWN_STATUSES]),
+          await this.inEvent(ownerId, query.event),
           after === null ? undefined : lt(files.id, after.id),
         ),
       )
@@ -645,8 +680,15 @@ export class StudioService {
       .limit(limit + 1);
     const shown = found.slice(0, limit);
     const last = shown.at(-1);
+    const events = await this.eventsOf(
+      ownerId,
+      shown.map((row) => row.folderId),
+    );
     return {
-      items: shown.map((row) => this.mapper.toDriveFile(row)),
+      items: shown.map((row) => ({
+        ...this.mapper.toDriveFile(row),
+        event: events.get(row.folderId ?? '') ?? null,
+      })),
       nextCursor:
         found.length > limit && last !== undefined
           ? encodeDriveCursor({
@@ -659,6 +701,81 @@ export class StudioService {
               id: last.id,
             })
           : null,
+    };
+  }
+
+  // --- GET /drive/uploads (ADR 0036) --------------------------------------------------------------
+
+  async uploads(
+    ownerId: string,
+    query: { event?: string | undefined },
+  ): Promise<DriveUploadsResponse> {
+    const unfinished = unfinishedUpload(this.config, this.clock.now());
+    const live = and(eq(files.ownerId, ownerId), isNull(files.deletedAt));
+    const scope = await this.inEvent(ownerId, query.event);
+    const n = (condition: SQL) => sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
+    const [[counts], [outside], problems] = await Promise.all([
+      this.db
+        .select({
+          ready: n(sql`${files.status} = 'ready'`),
+          processing: n(sql`${files.status} = 'processing'`),
+          uploading: n(sql`${files.status} = 'uploading' and not ${unfinished}`),
+          unfinished: n(unfinished),
+          failed: n(sql`${files.status} = 'failed'`),
+        })
+        .from(files)
+        .where(and(live, scope)),
+      this.db
+        .select({ n: sql<number>`count(*)`.mapWith(Number) })
+        .from(files)
+        .where(and(live, isNull(files.folderId), inArray(files.status, [...SHOWN_STATUSES]))),
+      this.db
+        .select({
+          id: files.id,
+          name: files.name,
+          sizeBytes: files.sizeBytes,
+          createdAt: files.createdAt,
+          folderId: files.folderId,
+          status: files.status,
+        })
+        .from(files)
+        .where(and(live, scope, or(eq(files.status, 'failed'), unfinished)))
+        .orderBy(desc(files.id))
+        .limit(DRIVE_UPLOAD_PROBLEMS_MAX),
+    ]);
+    const [events, arrived] = await Promise.all([
+      this.eventsOf(
+        ownerId,
+        problems.map((row) => row.folderId),
+      ),
+      problems.length === 0
+        ? []
+        : this.db
+            .select({ name: files.name, sizeBytes: files.sizeBytes })
+            .from(files)
+            .where(
+              and(
+                live,
+                inArray(files.status, [...SHOWN_STATUSES]),
+                inArray(files.sizeBytes, [...new Set(problems.map((row) => row.sizeBytes))]),
+              ),
+            ),
+    ]);
+    const key = (row: { name: string; sizeBytes: number }) =>
+      `${row.sizeBytes}/${cameraName(row.name)}`;
+    const have = new Set(arrived.map(key));
+    return {
+      counts: counts ?? { ready: 0, processing: 0, uploading: 0, unfinished: 0, failed: 0 },
+      outside: outside?.n ?? 0,
+      problems: problems.map((row) => ({
+        id: row.id,
+        name: row.name,
+        sizeBytes: row.sizeBytes,
+        createdAt: row.createdAt.toISOString(),
+        event: events.get(row.folderId ?? '') ?? null,
+        reason: row.status === 'failed' ? ('failed' as const) : ('unfinished' as const),
+        uploadedAgain: have.has(key(row)),
+      })),
     };
   }
 

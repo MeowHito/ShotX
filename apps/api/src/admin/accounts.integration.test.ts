@@ -466,6 +466,17 @@ for (const backend of DATABASE_BACKENDS) {
         expect(list.items.find((u) => u.id === p.id)?.photoCount).toBe(3);
         expect(list.items.find((u) => u.id === boss.id)?.photoCount).toBeNull();
         expect(list.items.find((u) => u.id === boss.id)?.uploads).toBeNull();
+        // A photo whose upload stopped long ago isn't "uploading" (ADR 0036).
+        const lost = await h.createPhotographer(boss.token, 'lost');
+        await insertReadyFile(api.db, lost.id, {
+          name: 'lost.jpg',
+          status: 'uploading',
+          createdAt: new Date(api.clock.now().getTime() - 2 * 3_600_000),
+        });
+        const stopped = adminUserSchema.parse(
+          (await h.admin(boss.token, 'GET', apiPath(A.getUser, { id: lost.id }))).body,
+        );
+        expect(stopped.uploads).toMatchObject({ uploading: 0, unfinished: 1, pendingSince: null });
         // Files of any age count, not only the last 24 hours.
         const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000);
         await insertReadyFile(api.db, p.id, {

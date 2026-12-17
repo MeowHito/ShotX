@@ -14,6 +14,7 @@ import {
   DRIVE_ROUTES as R,
   downloadFolderResponseSchema,
   driveStatsResponseSchema,
+  driveUploadsResponseSchema,
   folderSummaryResponseSchema,
   getFileResponseSchema,
   IDEMPOTENCY_KEY_HEADER,
@@ -381,6 +382,79 @@ for (const backend of DATABASE_BACKENDS) {
         expect(
           listRecentResponseSchema.parse((await get(stranger, apiPath(R.recent))).body).items,
         ).toEqual([]);
+      });
+    });
+
+    describe('events on GET /drive/recent, and GET /drive/uploads (ADR 0036)', () => {
+      const recent = async (me: Me, event?: string) =>
+        listRecentResponseSchema.parse(
+          (await get(me, `${apiPath(R.recent)}?limit=50${event ? `&event=${event}` : ''}`)).body,
+        ).items;
+      const uploads = async (me: Me, event?: string) =>
+        driveUploadsResponseSchema.parse(
+          (await get(me, `${apiPath(R.uploads)}${event ? `?event=${event}` : ''}`)).body,
+        );
+
+      it('says which event each file is in, and lists one event or the files outside', async () => {
+        const me = await api.photographer();
+        const run = await api.folder(me.id, { name: 'Run' });
+        const day = await api.folder(me.id, { name: 'Day 1', parent: run });
+        const party = await api.folder(me.id, { name: 'Party' });
+        await file(me, 'a.jpg', { folderId: run.id });
+        await file(me, 'b.jpg', { folderId: day.id });
+        await file(me, 'c.jpg', { folderId: party.id });
+        await file(me, 'd.jpg');
+        expect((await recent(me)).map((f) => [f.name, f.event?.name ?? null])).toEqual([
+          ['d.jpg', null],
+          ['c.jpg', 'Party'],
+          ['b.jpg', 'Run'],
+          ['a.jpg', 'Run'],
+        ]);
+        expect((await recent(me, run.id)).map((f) => f.name)).toEqual(['b.jpg', 'a.jpg']);
+        expect((await recent(me, 'outside')).map((f) => f.name)).toEqual(['d.jpg']);
+        const stranger = await api.photographer();
+        expect((await get(stranger, `${apiPath(R.recent)}?event=${run.id}`)).status).toBe(404);
+        expect((await get(stranger, `${apiPath(R.uploads)}?event=${run.id}`)).status).toBe(404);
+      });
+
+      it('counts what arrived, is under way, stopped or failed, and lists what to send again', async () => {
+        const me = await api.photographer();
+        const run = await api.folder(me.id, { name: 'Run' });
+        const now = api.clock.now().getTime();
+        const ago = (minutes: number) => new Date(now - minutes * 60_000);
+        const sending = { status: 'uploading' as const, folderId: run.id };
+        await file(me, 'ok.jpg', { folderId: run.id });
+        await file(me, 'making.jpg', { folderId: run.id, status: 'processing' });
+        await file(me, 'now.jpg', { ...sending, createdAt: ago(5) });
+        await file(me, 'long.mp4', { ...sending, mime: 'video/mp4', createdAt: ago(300) });
+        await file(me, 'lost.jpg', { ...sending, createdAt: ago(90), sizeBytes: 777 });
+        await file(me, 'IMG_1.jpg', { ...sending, createdAt: ago(80), sizeBytes: 888 });
+        await file(me, 'IMG_1 #2.jpg', { folderId: run.id, sizeBytes: 888 });
+        await file(me, 'bad.jpg', { status: 'failed' });
+        await file(me, 'gone.jpg', { ...sending, createdAt: ago(90), deletedAt: ago(1) });
+
+        const all = await uploads(me);
+        expect(all.counts).toEqual({
+          ready: 2,
+          processing: 1,
+          uploading: 2,
+          unfinished: 2,
+          failed: 1,
+        });
+        expect(all.outside).toBe(0);
+        expect(
+          all.problems
+            .map((p) => [p.name, p.reason, p.uploadedAgain, p.event?.name ?? null])
+            .sort(),
+        ).toEqual([
+          ['IMG_1.jpg', 'unfinished', true, 'Run'],
+          ['bad.jpg', 'failed', false, null],
+          ['lost.jpg', 'unfinished', false, 'Run'],
+        ]);
+        const one = await uploads(me, run.id);
+        expect(one.counts).toMatchObject({ ready: 2, unfinished: 2, failed: 0 });
+        const stranger = await api.photographer();
+        expect((await uploads(stranger)).problems).toEqual([]);
       });
     });
 

@@ -12,7 +12,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@shotx/ui';
-import { ChevronDownIcon, CircleCheckIcon, EllipsisIcon, Loader2Icon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  EllipsisIcon,
+  Loader2Icon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -302,7 +308,7 @@ function UploadsCell({
 
 /**
  * How far a set of files got: ready of all with a bar split by state (ready, waiting to be
- * processed, still being sent, failed), the counts that aren't ready yet, and the last upload, or
+ * processed, still being sent, stopped or failed), the counts that aren't ready yet, and the last upload, or
  * since when a backlog over a day old waits.
  */
 function UploadCounts({
@@ -317,7 +323,7 @@ function UploadCounts({
 }) {
   const t = useTranslations('users.uploads');
   const format = useFormat();
-  const { total, ready, uploading, processing, failed } = uploads;
+  const { total, ready, uploading, unfinished, processing, failed } = uploads;
   if (total === 0) return <div className="text-xs text-muted-foreground">{empty}</div>;
   const pending = uploading + processing;
   const share = (n: number) => `${(n / total) * 100}%`;
@@ -328,9 +334,11 @@ function UploadCounts({
       <div className="flex items-center gap-1.5 text-sm whitespace-nowrap tabular-nums">
         {pending > 0 ? (
           <Loader2Icon className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
-        ) : failed === 0 ? (
+        ) : ready === total ? (
           <CircleCheckIcon className="size-3.5 shrink-0 text-emerald-600" aria-hidden />
-        ) : null}
+        ) : (
+          <CircleAlertIcon className="size-3.5 shrink-0 text-destructive" aria-hidden />
+        )}
         <span className="font-medium">
           {ready < total ? t('progress', { ready, total }) : t('done', { ready, total })}
         </span>
@@ -339,7 +347,7 @@ function UploadCounts({
         <div className="h-full bg-emerald-500" style={{ width: share(ready) }} />
         <div className="h-full bg-amber-500" style={{ width: share(processing) }} />
         <div className="h-full bg-sky-500" style={{ width: share(uploading) }} />
-        <div className="h-full bg-destructive" style={{ width: share(failed) }} />
+        <div className="h-full bg-destructive" style={{ width: share(failed + unfinished) }} />
       </div>
       <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs whitespace-nowrap tabular-nums">
         {processing > 0 ? (
@@ -351,6 +359,9 @@ function UploadCounts({
           <span className="text-sky-600 dark:text-sky-400">
             {t('uploading', { count: uploading })}
           </span>
+        ) : null}
+        {unfinished > 0 ? (
+          <span className="text-destructive">{t('unfinished', { count: unfinished })}</span>
         ) : null}
         {failed > 0 ? (
           <span className="text-destructive">{t('failed', { count: failed })}</span>

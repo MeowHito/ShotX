@@ -108,6 +108,7 @@ describe('UsersTable', () => {
         total: 60,
         ready: 30,
         uploading: 5,
+        unfinished: 0,
         processing: 23,
         failed: 2,
         lastUploadAt: '2026-11-09T23:50:00.000Z',
@@ -120,6 +121,7 @@ describe('UsersTable', () => {
         total: 60,
         ready: 60,
         uploading: 0,
+        unfinished: 0,
         processing: 0,
         failed: 0,
         lastUploadAt: '2026-11-09T20:00:00.000Z',
@@ -132,6 +134,7 @@ describe('UsersTable', () => {
         total: 0,
         ready: 0,
         uploading: 0,
+        unfinished: 0,
         processing: 0,
         failed: 0,
         lastUploadAt: null,
@@ -145,6 +148,7 @@ describe('UsersTable', () => {
         total: 900,
         ready: 100,
         uploading: 0,
+        unfinished: 0,
         processing: 800,
         failed: 0,
         lastUploadAt: '2026-11-07T04:00:00.000Z',
@@ -180,6 +184,30 @@ describe('UsersTable', () => {
     ).toBeInTheDocument();
   });
 
+  it('says an upload that stopped did not finish, not that it is uploading (ADR 0036)', () => {
+    const owner = makeUser({
+      email: 'stopped@example.com',
+      uploads: {
+        pendingSince: null,
+        total: 13_860,
+        ready: 13_850,
+        uploading: 0,
+        unfinished: 10,
+        processing: 0,
+        failed: 0,
+        lastUploadAt: '2026-11-09T20:00:00.000Z',
+      },
+    });
+    renderWithProviders(
+      <UsersTable users={[owner]} currentAdminId={null} now={0} onAction={vi.fn()} />,
+      { fetch: vi.fn() },
+    );
+    const row = within(rowOf('stopped@example.com'));
+    expect(row.getByText('พร้อมแล้ว 13,850/13,860')).toBeInTheDocument();
+    expect(row.getByText('อัปไม่จบ 10')).toBeInTheDocument();
+    expect(row.queryByText(/กำลังอัป|ค้างตั้งแต่/)).toBeNull();
+  });
+
   it("lists the photographer's events and shows only the chosen one", async () => {
     const user = userEvent.setup();
     const counts = (ready: number, total: number) => ({
@@ -187,6 +215,7 @@ describe('UsersTable', () => {
       total,
       ready,
       uploading: 0,
+      unfinished: 0,
       processing: 0,
       failed: total - ready,
       lastUploadAt: '2026-11-09T20:00:00.000Z',

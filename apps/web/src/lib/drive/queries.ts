@@ -5,15 +5,19 @@ import {
   type DriveFile,
   type DriveItem,
   type DriveItemRef,
+  type DriveUploadProblem,
   type FolderRef,
   IDEMPOTENCY_KEY_HEADER,
   type ListChildrenResponse,
+  type RecentFile,
   type SearchDriveQuery,
   type TrashItem,
+  UPLOAD_ROUTES,
   type ZipJobView,
 } from '@shotx/shared';
 import {
   type InfiniteData,
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -26,7 +30,8 @@ export const driveKeys = {
   children: (ref: FolderRef) => ['drive', 'children', ref] as const,
   trash: ['drive', 'trash'] as const,
   usage: ['drive', 'usage'] as const,
-  recent: ['drive', 'recent'] as const,
+  recent: (event: string | null) => ['drive', 'recent', event] as const,
+  uploads: (event: string | null) => ['drive', 'uploads', event] as const,
   stats: (days: number) => ['drive', 'stats', days] as const,
   search: (query: SearchDriveQuery | null) => ['drive', 'search', query] as const,
   file: (id: string) => ['drive', 'file', id] as const,
@@ -330,21 +335,79 @@ export function useDownloadFolder() {
 }
 
 /** Recent: the newest files, page by page; refreshes while one is processing. */
-export function useRecent(options: { processingPollMs?: number } = {}) {
+export function useRecent(
+  options: {
+    processingPollMs?: number;
+    /** An event's id, DRIVE_OUTSIDE_EVENTS, or null for every file. */
+    event?: string | null;
+    /** Files are being uploaded in this browser: keep the list moving. */
+    uploading?: boolean;
+  } = {},
+) {
+  const event = options.event ?? null;
   const api = useApiClient();
   const query = useInfiniteQuery({
-    queryKey: driveKeys.recent,
+    queryKey: driveKeys.recent(event),
     queryFn: ({ pageParam, signal }) =>
       api.call(DRIVE_ROUTES.recent, {
-        query: pageParam === null ? {} : { cursor: pageParam },
+        query: {
+          ...(event === null ? {} : { event }),
+          ...(pageParam === null ? {} : { cursor: pageParam }),
+        },
         signal,
       }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
-    refetchInterval: whilePending<{ items: DriveFile[] }>(options.processingPollMs, (p) => p.items),
+    refetchInterval: (query) =>
+      options.uploading === true && options.processingPollMs !== undefined
+        ? options.processingPollMs
+        : whilePending<{ items: RecentFile[] }>(options.processingPollMs, (p) => p.items)(query),
   });
-  const items: DriveFile[] = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const items: RecentFile[] = query.data?.pages.flatMap((p) => p.items) ?? [];
   return { ...query, items };
+}
+
+/** ADR 0036: GET /drive/uploads, refreshed while anything is on its way. */
+export function useUploadStatus(options: {
+  processingPollMs: number;
+  event: string | null;
+  uploading: boolean;
+}) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: driveKeys.uploads(options.event),
+    // The numbers stay while another event's load.
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) =>
+      api.call(DRIVE_ROUTES.uploads, {
+        query: options.event === null ? {} : { event: options.event },
+        signal,
+      }),
+    refetchInterval: (query) => {
+      const counts = query.state.data?.counts;
+      return options.uploading || (counts !== undefined && counts.processing + counts.uploading > 0)
+        ? options.processingPollMs
+        : false;
+    },
+  });
+}
+
+/** Takes an upload that didn't make it off the list: the unfinished upload, or the broken file. */
+export function useDismissUpload() {
+  const api = useApiClient();
+  const invalidate = useInvalidateDrive();
+  return useMutation({
+    mutationFn: async (problem: DriveUploadProblem) => {
+      if (problem.reason === 'failed') {
+        await api.call(DRIVE_ROUTES.trashItems, {
+          body: { items: [{ kind: 'file', id: problem.id }] },
+        });
+      } else {
+        await api.call(UPLOAD_ROUTES.abort, { params: { id: problem.id } });
+      }
+    },
+    onSettled: invalidate,
+  });
 }
 
 /** ADR 0023: GET /drive/stats, photos uploaded and downloaded per day. */

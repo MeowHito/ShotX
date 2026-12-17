@@ -423,6 +423,22 @@ export class FakeApi {
 
   // --- Routes -----------------------------------------------------------------------------
 
+  /** Files whose upload stopped (GET /drive/uploads). */
+  unfinished = new Set<string>();
+
+  private rootOf(file: DriveFile): { id: string; name: string } | null {
+    let folder = this.folders.get(file.folderId ?? '');
+    while (folder !== undefined && folder.parentId !== null) {
+      folder = this.folders.get(folder.parentId);
+    }
+    return folder === undefined ? null : { id: folder.id, name: folder.name };
+  }
+
+  private inEvent(file: DriveFile, event: string | undefined): boolean {
+    if (event === undefined) return true;
+    return (this.rootOf(file)?.id ?? 'outside') === event;
+  }
+
   private live<T extends { deletedAt: string | null }>(items: Iterable<T>) {
     return [...items].filter((i) => i.deletedAt === null);
   }
@@ -817,9 +833,40 @@ export class FakeApi {
         this.advanceCopies();
         const files = this.live(this.files.values())
           .filter((f) => f.status === 'ready' || f.status === 'processing')
+          .filter((f) => this.inEvent(f, (query as { event?: string }).event))
           .reverse();
         const { slice, next } = this.page(files, q.cursor, q.limit);
-        return { items: slice, nextCursor: next };
+        return { items: slice.map((f) => ({ ...f, event: this.rootOf(f) })), nextCursor: next };
+      }
+      case DRIVE_ROUTES.uploads: {
+        const live = this.live(this.files.values());
+        const files = live.filter((f) => this.inEvent(f, (query as { event?: string }).event));
+        const n = (status: DriveFile['status']) => files.filter((f) => f.status === status).length;
+        const unfinished = files.filter((f) => this.unfinished.has(f.id));
+        const problems = [...unfinished, ...files.filter((f) => f.status === 'failed')];
+        return {
+          counts: {
+            ready: n('ready'),
+            processing: n('processing'),
+            uploading: n('uploading') - unfinished.length,
+            unfinished: unfinished.length,
+            failed: n('failed'),
+          },
+          outside: live.filter(
+            (f) => f.folderId === null && (f.status === 'ready' || f.status === 'processing'),
+          ).length,
+          problems: problems.map((f) => ({
+            id: f.id,
+            name: f.name,
+            sizeBytes: f.sizeBytes,
+            createdAt: f.createdAt,
+            event: this.rootOf(f),
+            reason: f.status === 'failed' ? 'failed' : 'unfinished',
+            uploadedAgain: live.some(
+              (g) => g.status === 'ready' && g.name === f.name && g.sizeBytes === f.sizeBytes,
+            ),
+          })),
+        };
       }
       case DRIVE_ROUTES.search: {
         const sq = query as {

@@ -62,10 +62,13 @@ export function UsersPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl">{t('title')}</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">{t('description')}</p>
+      {/* Owner 2026-12-17: no heading on the page; what just happened sits beside the button. */}
+      <h1 className="sr-only">{t('title')}</h1>
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <div aria-live="polite" className="min-w-0 flex-1 empty:hidden">
+          {actions.message !== null ? (
+            <Alert className="px-3 py-2 wrap-anywhere">{actions.message}</Alert>
+          ) : null}
         </div>
         <Button
           onClick={() => {
@@ -76,10 +79,6 @@ export function UsersPage({
           <UserPlusIcon aria-hidden />
           {t('create')}
         </Button>
-      </div>
-
-      <div aria-live="polite">
-        {actions.message !== null ? <Alert>{actions.message}</Alert> : null}
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-sidebar p-3">

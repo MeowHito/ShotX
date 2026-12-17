@@ -144,8 +144,6 @@ export const en: TranslatedMessages = {
   statuses: { active: 'Active', disabled: 'Disabled' },
   users: {
     title: 'Users',
-    description:
-      'Create and manage admin and photographer accounts. A photographer pays the business owner in cash, then gets an account.',
     create: 'Create user',
     search: 'Search by email or name',
     searchSubmit: 'Search',
@@ -186,6 +184,7 @@ export const en: TranslatedMessages = {
       done: 'All {ready, number}/{total, number} ready',
       processing: '{count, number} processing',
       uploading: '{count, number} uploading',
+      unfinished: '{count, number} didn’t finish',
       failed: '{count, number} failed',
       pendingSince: 'waiting since {date}',
       chooseEvent: 'Choose an event of {name}',

@@ -34,6 +34,7 @@ import { revokeUserSessions } from '../auth/sessions';
 import type { ApiConfig } from '../config';
 import { type Db, isUniqueViolation, type Queryable, type Tx } from '../db/db';
 import { newId } from '../drive/folders';
+import { unfinishedUpload } from '../drive/upload-state';
 import { ApiError, notFound } from '../http/api-error';
 import { validationError } from '../http/zod';
 import { API_CONFIG, CLOCK, type Clock, DATABASE } from '../tokens';
@@ -72,36 +73,41 @@ const paidCash = qb
   .where(eq(cashPayments.photographerId, users.id))
   .as('paid_cash');
 
+/** The oldest file still on its way (an upload that stopped isn't), and the newest of all. */
+const pendingSinceMs = (unfinished: SQL<boolean>) => sql<number | null>`(extract(epoch from
+  min(${files.createdAt}) filter (where ${files.status} in ('uploading', 'processing')
+    and not ${unfinished})) * 1000)::float8`;
+const lastUploadMs = sql<
+  number | null
+>`(extract(epoch from max(${files.createdAt})) * 1000)::float8`;
+
 /**
  * adminUserSchema.uploads: every file not in the trash by how far it got, in every event and of any
  * age (owner 2026-12-17; was the last 24 hours). Served by files_trash_idx (owner_id, deleted_at, id).
  */
-const pendingSince = sql`(select min(pending.created_at) from files pending
-    where pending.owner_id = ${users.id}
-      and pending.deleted_at is null
-      and pending.status in ('uploading', 'processing'))`;
-const uploadCounts = qb
-  .select({
-    uploadsTotal: sql<number>`count(*)::int`.as('uploads_total'),
-    uploadsReady: sql<number>`(count(*) filter (where ${files.status} = 'ready'))::int`.as(
-      'uploads_ready',
-    ),
-    uploadsUploading: sql<number>`(count(*) filter (where ${files.status} = 'uploading'))::int`.as(
-      'uploads_uploading',
-    ),
-    uploadsProcessing:
-      sql<number>`(count(*) filter (where ${files.status} = 'processing'))::int`.as(
-        'uploads_processing',
+const uploadCounts = (unfinished: SQL<boolean>) => {
+  const n = (condition: SQL, name: string) =>
+    sql<number>`(count(*) filter (where ${condition}))::int`.as(name);
+  return qb
+    .select({
+      uploadsTotal: sql<number>`count(*)::int`.as('uploads_total'),
+      uploadsReady: n(sql`${files.status} = 'ready'`, 'uploads_ready'),
+      uploadsUploading: n(
+        sql`${files.status} = 'uploading' and not ${unfinished}`,
+        'uploads_uploading',
       ),
-    uploadsFailed: sql<number>`(count(*) filter (where ${files.status} = 'failed'))::int`.as(
-      'uploads_failed',
-    ),
-  })
-  .from(files)
-  .where(and(eq(files.ownerId, users.id), isNull(files.deletedAt)))
-  .as('upload_counts');
+      uploadsUnfinished: n(unfinished, 'uploads_unfinished'),
+      uploadsProcessing: n(sql`${files.status} = 'processing'`, 'uploads_processing'),
+      uploadsFailed: n(sql`${files.status} = 'failed'`, 'uploads_failed'),
+      pendingSinceMs: pendingSinceMs(unfinished).as('pending_since_ms'),
+      lastUploadMs: lastUploadMs.as('last_upload_ms'),
+    })
+    .from(files)
+    .where(and(eq(files.ownerId, users.id), isNull(files.deletedAt)))
+    .as('upload_counts');
+};
 
-const userColumns = {
+const userColumns = (counts: ReturnType<typeof uploadCounts>) => ({
   id: users.id,
   email: users.email,
   name: users.name,
@@ -128,16 +134,14 @@ const userColumns = {
       and ${files.mime} like 'image/%'
   )`,
   // adminUserSchema.uploads, as epoch milliseconds (no driver date parsing to depend on).
-  pendingSinceMs: sql<number | null>`(extract(epoch from ${pendingSince}) * 1000)::float8`,
-  lastUploadMs: sql<number | null>`(
-    select (extract(epoch from max(latest.created_at)) * 1000)::float8 from files latest
-    where latest.owner_id = ${users.id} and latest.deleted_at is null
-  )`,
-  uploadsTotal: uploadCounts.uploadsTotal,
-  uploadsReady: uploadCounts.uploadsReady,
-  uploadsUploading: uploadCounts.uploadsUploading,
-  uploadsProcessing: uploadCounts.uploadsProcessing,
-  uploadsFailed: uploadCounts.uploadsFailed,
+  pendingSinceMs: counts.pendingSinceMs,
+  lastUploadMs: counts.lastUploadMs,
+  uploadsTotal: counts.uploadsTotal,
+  uploadsReady: counts.uploadsReady,
+  uploadsUploading: counts.uploadsUploading,
+  uploadsUnfinished: counts.uploadsUnfinished,
+  uploadsProcessing: counts.uploadsProcessing,
+  uploadsFailed: counts.uploadsFailed,
   // ADR 0026: the package (no photographer_packages row = unlimited).
   packageCode: packages.code,
   packageName: packages.name,
@@ -148,11 +152,12 @@ const userColumns = {
   ordersPaid: paidOrders.ordersPaid,
   orderPaidSatang: paidOrders.orderPaidSatang,
   cashPaidSatang: paidCash.cashPaidSatang,
-};
+});
 
-function selectUsers(q: Queryable) {
+function selectUsers(q: Queryable, unfinished: SQL<boolean>) {
+  const counts = uploadCounts(unfinished);
   return q
-    .select(userColumns)
+    .select(userColumns(counts))
     .from(users)
     .leftJoin(adminCredentials, eq(adminCredentials.userId, users.id))
     .leftJoin(userPasswordCredentials, eq(userPasswordCredentials.userId, users.id))
@@ -161,7 +166,7 @@ function selectUsers(q: Queryable) {
     .leftJoin(packages, eq(packages.id, photographerPackages.packageId))
     .leftJoinLateral(paidOrders, sql`true`)
     .leftJoinLateral(paidCash, sql`true`)
-    .leftJoinLateral(uploadCounts, sql`true`);
+    .leftJoinLateral(counts, sql`true`);
 }
 
 const NO_UPLOADS: AdminUploadCounts = {
@@ -169,6 +174,7 @@ const NO_UPLOADS: AdminUploadCounts = {
   total: 0,
   ready: 0,
   uploading: 0,
+  unfinished: 0,
   processing: 0,
   failed: 0,
   lastUploadAt: null,
@@ -183,6 +189,7 @@ function uploadsOf(
     | 'uploadsTotal'
     | 'uploadsReady'
     | 'uploadsUploading'
+    | 'uploadsUnfinished'
     | 'uploadsProcessing'
     | 'uploadsFailed'
   >,
@@ -193,6 +200,7 @@ function uploadsOf(
     total: Number(row.uploadsTotal ?? 0),
     ready: Number(row.uploadsReady ?? 0),
     uploading: Number(row.uploadsUploading ?? 0),
+    unfinished: Number(row.uploadsUnfinished ?? 0),
     processing: Number(row.uploadsProcessing ?? 0),
     failed: Number(row.uploadsFailed ?? 0),
     lastUploadAt: iso(row.lastUploadMs),
@@ -290,6 +298,10 @@ export class AdminUsersService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
+  private unfinished(): SQL<boolean> {
+    return unfinishedUpload(this.config, this.clock.now());
+  }
+
   /**
    * PASSWORD_TOO_WEAK (`too_short`) unless an admin-set password has TEMPORARY_PASSWORD_MIN_LENGTH
    * code points. Only the length counts (ADR 0015): the password is temporary, and the first
@@ -311,7 +323,7 @@ export class AdminUsersService {
   }
 
   private async find(q: Queryable, id: string): Promise<AdminUser | null> {
-    const [row] = await selectUsers(q)
+    const [row] = await selectUsers(q, this.unfinished())
       .where(and(eq(users.id, id), ACCOUNT_ROLE_FILTER))
       .limit(1);
     return row === undefined ? null : toAdminUser(row, this.clock.now());
@@ -330,8 +342,8 @@ export class AdminUsersService {
    */
   async events(id: string): Promise<AdminUserEventsResponse> {
     await this.get(id);
-    const status = (name: string) =>
-      sql<number>`(count(*) filter (where ${files.status} = ${name}))::int`;
+    const unfinished = this.unfinished();
+    const n = (condition: SQL) => sql<number>`(count(*) filter (where ${condition}))::int`;
     const eventPath = sql<string | null>`subpath(${folders.path}, 0, 1)::text`;
     const [events, counts] = await Promise.all([
       this.db
@@ -348,16 +360,13 @@ export class AdminUsersService {
         .select({
           path: eventPath,
           uploadsTotal: sql<number>`count(*)::int`,
-          uploadsReady: status('ready'),
-          uploadsUploading: status('uploading'),
-          uploadsProcessing: status('processing'),
-          uploadsFailed: status('failed'),
-          pendingSinceMs: sql<
-            number | null
-          >`(extract(epoch from min(${files.createdAt}) filter (where ${files.status} in ('uploading', 'processing'))) * 1000)::float8`,
-          lastUploadMs: sql<
-            number | null
-          >`(extract(epoch from max(${files.createdAt})) * 1000)::float8`,
+          uploadsReady: n(sql`${files.status} = 'ready'`),
+          uploadsUploading: n(sql`${files.status} = 'uploading' and not ${unfinished}`),
+          uploadsUnfinished: n(unfinished),
+          uploadsProcessing: n(sql`${files.status} = 'processing'`),
+          uploadsFailed: n(sql`${files.status} = 'failed'`),
+          pendingSinceMs: pendingSinceMs(unfinished),
+          lastUploadMs,
         })
         .from(files)
         .leftJoin(folders, eq(folders.id, files.folderId))
@@ -403,7 +412,7 @@ export class AdminUsersService {
         sql`(${users.createdAt}, ${users.id}) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`,
       );
     }
-    const rows = await selectUsers(this.db)
+    const rows = await selectUsers(this.db, this.unfinished())
       .where(and(...filters))
       .orderBy(desc(users.createdAt), desc(users.id))
       .limit(limit + 1);

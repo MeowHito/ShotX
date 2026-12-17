@@ -81,6 +81,15 @@ export class StudioController {
     return respond(R.recent.response, await this.studio.recent(me.id, query));
   }
 
+  @Get(R.uploads.path)
+  @HttpCode(R.uploads.status)
+  async uploads(
+    @CurrentPhotographer() me: Photographer,
+    @Query(new ZodPipe(R.uploads.query, 'query')) query: Out<typeof R.uploads.query>,
+  ) {
+    return respond(R.uploads.response, await this.studio.uploads(me.id, query));
+  }
+
   @Get(R.stats.path)
   @HttpCode(R.stats.status)
   async stats(

@@ -70,10 +70,24 @@ interface UploadContextValue {
   remove: (id: string) => void;
   cancel: (id: string) => void;
   retry: (id: string) => void;
+  /** Sends every failed file again. */
+  retryAll: () => void;
   clearFinished: () => void;
 }
 
 const UploadContext = createContext<UploadContextValue | null>(null);
+
+/** How many of the files picked in this browser got where. */
+export function countEntries(entries: readonly UploadEntry[]) {
+  const n = (...statuses: UploadStatus[]) =>
+    entries.filter((e) => statuses.includes(e.status)).length;
+  return {
+    done: n('complete'),
+    pending: n('queued', 'uploading'),
+    failed: n('error', 'rejected'),
+    retryable: n('error'),
+  };
+}
 
 export function useUploads(): UploadContextValue {
   const value = useContext(UploadContext);
@@ -178,6 +192,15 @@ export function UploadProvider({
     return [...rejected, ...live];
   }, [uppyState, rejected, uploader]);
 
+  // Closing the page stops the uploads (owner 2026-12-17: ten photos never arrived): ask first.
+  const busy = entries.some((e) => e.status === 'queued' || e.status === 'uploading');
+  useEffect(() => {
+    if (!busy) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [busy]);
+
   const addFiles = useCallback(
     (files: PickedFile[], folderId: string | null, options?: AddFilesOptions) => {
       const rejectedNow: UploadEntry[] = [];
@@ -256,6 +279,7 @@ export function UploadProvider({
         else uppy.removeFile(id);
       },
       retry: (id) => void uppy.retryUpload(id),
+      retryAll: () => void uppy.retryAll(),
       clearFinished: () => {
         setRejected([]);
         for (const file of uppy.getFiles()) {

@@ -38,6 +38,12 @@ const uploadEnvSchema = z
     UPLOAD_SESSION_TTL_SECONDS: int(SECONDS_PER_HOUR, UPLOAD_SESSION_TTL_MAX_SECONDS).default(
       24 * SECONDS_PER_HOUR,
     ),
+    /**
+     * ADR 0036: a photo still `uploading` this long after it started is shown as "didn't finish"
+     * (the page was closed or the connection lost), not as uploading. Videos may really take long:
+     * theirs shows when the session ends.
+     */
+    UPLOAD_STALLED_AFTER_SECONDS: int(60, UPLOAD_SESSION_TTL_MAX_SECONDS).default(SECONDS_PER_HOUR),
     /** Part URLs returned by `POST /uploads/init` itself (the rest via `POST /uploads/:id/parts`). */
     UPLOAD_INIT_PRESIGNED_PARTS: int(0, UPLOAD_SIGN_PARTS_MAX).default(8),
   })
@@ -63,6 +69,8 @@ export interface UploadConfig {
   partConcurrency: number;
   /** Lifetime of an upload session (`files.upload_expires_at - created_at`). */
   sessionTtlSeconds: number;
+  /** When a photo's unfinished upload counts as stopped (UPLOAD_STALLED_AFTER_SECONDS). */
+  stalledAfterSeconds: number;
   /** Part URLs included in the init response. */
   initPresignedParts: number;
 }
@@ -75,6 +83,7 @@ export function loadUploadConfig(env: Env): UploadConfig {
     presignTtlSeconds: e.UPLOAD_PRESIGN_TTL_SECONDS,
     partConcurrency: e.UPLOAD_PART_CONCURRENCY,
     sessionTtlSeconds: e.UPLOAD_SESSION_TTL_SECONDS,
+    stalledAfterSeconds: e.UPLOAD_STALLED_AFTER_SECONDS,
     initPresignedParts: e.UPLOAD_INIT_PRESIGNED_PARTS,
   };
 }

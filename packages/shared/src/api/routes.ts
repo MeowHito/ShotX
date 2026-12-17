@@ -138,6 +138,8 @@ import {
   getFileResponseSchema,
   driveStatsQuerySchema,
   driveStatsResponseSchema,
+  driveUploadsQuerySchema,
+  driveUploadsResponseSchema,
   listRecentQuerySchema,
   listRecentResponseSchema,
   ownerZipJobResponseSchema,
@@ -514,7 +516,17 @@ export const DRIVE_ROUTES = {
     auth: 'photographer',
     query: listRecentQuerySchema,
     response: listRecentResponseSchema,
-    errors: signedIn(),
+    errors: signedIn(ErrorCode.NOT_FOUND),
+  },
+  /** ADR 0036: how many uploads arrived, are under way or didn't make it, and which. */
+  uploads: {
+    method: 'GET',
+    path: '/drive/uploads',
+    status: 200,
+    auth: 'photographer',
+    query: driveUploadsQuerySchema,
+    response: driveUploadsResponseSchema,
+    errors: signedIn(ErrorCode.NOT_FOUND),
   },
   /** ADR 0023: photos uploaded and downloaded, for the Events page chart. */
   stats: {

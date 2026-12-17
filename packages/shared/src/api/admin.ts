@@ -29,6 +29,8 @@ export const adminUploadCountsSchema = z.object({
   total: z.number().int().nonnegative(),
   ready: z.number().int().nonnegative(),
   uploading: z.number().int().nonnegative(),
+  /** Uploads that stopped before every byte arrived (ADR 0036): not in `uploading`. */
+  unfinished: z.number().int().nonnegative(),
   processing: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
   lastUploadAt: isoDateTimeSchema.nullable(),

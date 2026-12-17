@@ -195,6 +195,14 @@ export const tourTh = {
       title: 'รูปที่เพิ่งอัปโหลด',
       body: 'หน้านี้รวมรูปล่าสุดจากทุกงาน อันใหม่สุดอยู่บนสุด ใช้เช็กได้เลยว่ารูปที่เพิ่งส่งขึ้นมาครบไหม',
     },
+    recentStatus: {
+      title: 'รูปขึ้นครบไหม ดูตรงนี้',
+      body: 'บอกเลยว่าอัปสำเร็จกี่รูป กำลังทำอยู่กี่รูป และไม่สำเร็จกี่รูป กดช่อง “ไม่สำเร็จ” จะเห็นชื่อรูปที่ต้องอัปใหม่',
+    },
+    recentEvent: {
+      title: 'ดูทีละงาน',
+      body: 'เลือกงานที่อยากดู รูปจะเรียงเหมือนที่ลูกค้าเห็นในหน้าแชร์ของงานนั้น',
+    },
     recentSelectAll: {
       title: 'เลือกทั้งหมดทีเดียว',
       body: 'กดแล้วจะเลือกทุกรูปที่แสดงอยู่ หรือจะติ๊กเลือกทีละรูปก็ได้ พอเลือกแล้วจะมีปุ่มเปลี่ยนชื่อกับลบขึ้นมา',
@@ -503,6 +511,14 @@ export const tourEn: TourMessages = {
       title: 'Your latest uploads',
       body: 'The newest photos of every event, newest first. Handy to check that everything you just sent arrived.',
     },
+    recentStatus: {
+      title: 'Did everything arrive?',
+      body: 'How many photos uploaded, how many are on their way and how many failed. Press “Not uploaded” to see which ones to send again.',
+    },
+    recentEvent: {
+      title: 'One event at a time',
+      body: 'Choose an event and its photos are in the order guests see on its share page.',
+    },
     recentSelectAll: {
       title: 'Select everything at once',
       body: 'This selects every photo shown, or tick them one by one. Buttons to rename and delete appear once something is selected.',
@@ -807,6 +823,14 @@ export const tourZh: TourMessages = {
     recentIntro: {
       title: '刚上传的照片',
       body: '所有活动的最新照片，最新的在最上面。可以用来检查刚传的照片是否齐全。',
+    },
+    recentStatus: {
+      title: '照片都传好了吗？',
+      body: '这里显示成功、进行中和未成功的数量。点“未成功”就能看到哪些照片需要重新上传。',
+    },
+    recentEvent: {
+      title: '按活动查看',
+      body: '选择一个活动，照片的顺序就和来宾在分享页看到的一样。',
     },
     recentSelectAll: {
       title: '一次全选',

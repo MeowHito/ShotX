@@ -139,7 +139,6 @@ export const zh: TranslatedMessages = {
   statuses: { active: '已启用', disabled: '已停用' },
   users: {
     title: '用户',
-    description: '创建和管理管理员及摄影师账号。摄影师以现金向运营方付款后，再为其创建账号。',
     create: '创建用户',
     search: '按邮箱或姓名搜索',
     searchSubmit: '搜索',
@@ -180,6 +179,7 @@ export const zh: TranslatedMessages = {
       done: '全部就绪 {ready, number}/{total, number}',
       processing: '处理中 {count, number}',
       uploading: '上传中 {count, number}',
+      unfinished: '未传完 {count, number}',
       failed: '失败 {count, number}',
       pendingSince: '自 {date} 起等待',
       chooseEvent: '选择 {name} 的活动',

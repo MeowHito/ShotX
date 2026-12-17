@@ -18,6 +18,7 @@ describe('loadUploadConfig', () => {
       presignTtlSeconds: 3600,
       partConcurrency: 4,
       sessionTtlSeconds: 86_400,
+      stalledAfterSeconds: 3600,
       initPresignedParts: 8,
     });
   });
@@ -30,6 +31,7 @@ describe('loadUploadConfig', () => {
       UPLOAD_PRESIGN_TTL_SECONDS: '900',
       UPLOAD_PART_CONCURRENCY: '6',
       UPLOAD_SESSION_TTL_SECONDS: '7200',
+      UPLOAD_STALLED_AFTER_SECONDS: '600',
       UPLOAD_INIT_PRESIGNED_PARTS: '0',
     });
     expect(config).toEqual({
@@ -38,6 +40,7 @@ describe('loadUploadConfig', () => {
       presignTtlSeconds: 900,
       partConcurrency: 6,
       sessionTtlSeconds: 7200,
+      stalledAfterSeconds: 600,
       initPresignedParts: 0,
     });
   });
