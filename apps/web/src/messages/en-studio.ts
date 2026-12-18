@@ -1144,6 +1144,9 @@ export const enStudio: StudioMessages = {
         swatches: 'Colours in this design',
         hex: 'Colour code',
         text: 'Text',
+        eventNameHint:
+          "On the share page this text becomes the event's name. Type over it to use other words.",
+        useEventName: "Use the event's name here",
       },
       previewDialog: {
         title: 'Preview as a viewer',

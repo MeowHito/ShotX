@@ -23,10 +23,13 @@ export function DesignPicker({
   value,
   onChange,
   preselectDefault = false,
+  eventName,
 }: {
   value: string | null;
   onChange: (designId: string | null) => void;
   preselectDefault?: boolean;
+  /** The linked event's name, shown in the previews' title (owner, 2026-12-18). */
+  eventName?: string;
 }) {
   const t = useTranslations('shareForm');
   const id = useId();
@@ -104,7 +107,12 @@ export function DesignPicker({
                   .join(' · ')}
               </span>
             ) : null,
-            <DesignPreview doc={d.doc} assets={assets} width={PREVIEW_WIDTH} />,
+            <DesignPreview
+              doc={d.doc}
+              assets={assets}
+              width={PREVIEW_WIDTH}
+              eventName={eventName}
+            />,
           ),
         )}
         {option(

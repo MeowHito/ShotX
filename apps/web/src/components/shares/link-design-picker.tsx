@@ -27,6 +27,7 @@ export function LinkDesignPicker({ share }: { share: OwnerShare }) {
       ) : null}
       <DesignPicker
         value={share.designId}
+        eventName={share.target.name}
         onChange={(designId) => {
           if (designId === share.designId || update.isPending) return;
           setNotice(null);

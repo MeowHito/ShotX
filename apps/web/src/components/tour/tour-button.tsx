@@ -12,10 +12,13 @@ export function TourButton({ className }: { className?: string }) {
   const page = tour?.page ?? null;
   if (tour === null || page === null) return null;
   return (
+    // Owner 2026-12-18: a clear colour, so people see where the help is.
     <Button
       type="button"
-      variant="ghost"
-      className={cn('h-11 gap-1.5 px-3 text-muted-foreground max-sm:w-11 max-sm:px-0', className)}
+      className={cn(
+        'h-11 gap-1.5 rounded-full bg-amber-400 px-4 font-semibold text-amber-950 shadow-sm hover:bg-amber-300 focus-visible:ring-amber-500 max-sm:w-11 max-sm:px-0',
+        className,
+      )}
       title={t('openHint')}
       data-tour="again"
       onClick={() => tour.start(page)}

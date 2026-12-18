@@ -688,3 +688,62 @@ export function autoDisplayDoc(
     shadow: true,
   });
 }
+
+// --- The event's name (owner, 2026-12-18) ------------------------------------------------------
+
+/**
+ * The templates' title placeholder ("ชื่องานของคุณ") per UI language. A text element whose whole
+ * text is one of these shows the event's name on the share page and the event screen, so a
+ * design made from a template never shows the placeholder to visitors. Typing other words makes
+ * it plain text again.
+ */
+export const DESIGN_EVENT_NAME_PLACEHOLDER = {
+  th: COPY.th.title,
+  en: COPY.en.title,
+  zh: COPY.zh.title,
+} as const satisfies Record<SupportedLocale, string>;
+
+const EVENT_NAME_PLACEHOLDERS: ReadonlySet<string> = new Set([
+  ...Object.values(COPY).map((c) => c.title),
+  ...Object.values(DISPLAY_COPY).map((c) => c.title),
+]);
+
+/** True when a text element's text stands for the event's name. */
+export function isEventNamePlaceholder(text: string): boolean {
+  return EVENT_NAME_PLACEHOLDERS.has(text.trim());
+}
+
+/**
+ * What a text element shows: the event's name in place of the placeholder when it is known (the
+ * share page, the event screen, a link's previews), else the text as typed (editor, templates).
+ */
+export function designTextFor(text: string, eventName: string | null | undefined): string {
+  return eventName !== null &&
+    eventName !== undefined &&
+    eventName.trim() !== '' &&
+    isEventNamePlaceholder(text)
+    ? eventName
+    : text;
+}
+
+/**
+ * Owner 2026-12-18: every new photographer account starts with this template as its default share
+ * page design, so a new event's link opens on a designed page with the event's name.
+ */
+export const DESIGN_STARTER_TEMPLATE_ID: DesignTemplateId = 'clean-white-card';
+
+/** The starter template's parts that only say what to put there (the logo box, date and venue). */
+const STARTER_HIDDEN_IDS: ReadonlySet<string> = new Set(['logo-frame', 'logo', 'details']);
+
+/**
+ * The starter design's document: the white card with the event's name, its placeholders that
+ * visitors would read as unfinished (the logo box, "date · venue") hidden; the photographer can
+ * show them again in the designer.
+ */
+export function designStarterDoc(locale: SupportedLocale = DEFAULT_LOCALE): DesignDoc {
+  const doc = designTemplateDoc(DESIGN_STARTER_TEMPLATE_ID, locale);
+  return {
+    ...doc,
+    elements: doc.elements.map((e) => (STARTER_HIDDEN_IDS.has(e.id) ? { ...e, hidden: true } : e)),
+  };
+}

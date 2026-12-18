@@ -1,7 +1,10 @@
-import { storageUsage, userPasswordCredentials, users } from '@shotx/db';
-import { passwordAccountSubject } from '@shotx/shared';
+import { shareDesigns, storageUsage, userPasswordCredentials, users } from '@shotx/db';
+import { designStarterDoc, passwordAccountSubject } from '@shotx/shared';
 import { type Queryable } from '../db/db';
 import { newId } from '../drive/folders';
+
+/** The starter design's name (the template's Thai name in the studio). */
+export const STARTER_DESIGN_NAME = 'การ์ดขาวเรียบ';
 
 /** The two unique indexes an account email can collide with (EMAIL_TAKEN). */
 export const ACCOUNT_EMAIL_INDEXES = [
@@ -12,7 +15,8 @@ export const ACCOUNT_EMAIL_INDEXES = [
 /**
  * Creates a photographer email + password account (ADR 0010) inside the caller's transaction: the
  * users row (users pool, `password:<id>` subject), its user_password_credentials and a
- * storage_usage row. Used by POST /admin/users (`createdById` the acting admin, a temporary
+ * storage_usage row, and its default share page design "การ์ดขาวเรียบ" (owner, 2026-12-18: a new
+ * event's link opens on it, the event's name as its title). Used by POST /admin/users (`createdById` the acting admin, a temporary
  * password) and by ADR 0026 self sign-up and paid orders (`createdById` null). `passwordHash` is
  * an argon2id hash made by the caller; never a plaintext password. A taken email throws the
  * unique violation of one of ACCOUNT_EMAIL_INDEXES.
@@ -48,5 +52,13 @@ export async function insertPhotographerAccount(
     updatedAt: input.now,
   });
   await tx.insert(storageUsage).values({ photographerId: id }).onConflictDoNothing();
+  await tx.insert(shareDesigns).values({
+    ownerId: id,
+    name: STARTER_DESIGN_NAME,
+    doc: designStarterDoc(),
+    isDefault: true,
+    createdAt: input.now,
+    updatedAt: input.now,
+  });
   return id;
 }

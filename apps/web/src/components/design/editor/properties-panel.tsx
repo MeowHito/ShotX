@@ -2,6 +2,7 @@
 
 import {
   DESIGN_COORDINATE_RANGE,
+  DESIGN_EVENT_NAME_PLACEHOLDER,
   DESIGN_LATEST_PHOTOS_INTERVAL_RANGE,
   DESIGN_LATEST_PHOTOS_MAX,
   DESIGN_FONT_INFO,
@@ -12,6 +13,7 @@ import {
   isDisplayDesign,
   type DesignElement,
   type DesignElementOf,
+  isEventNamePlaceholder,
 } from '@shotx/shared';
 import { Button } from '@shotx/ui';
 import {
@@ -30,7 +32,7 @@ import {
   Trash2Icon,
   UnlockIcon,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { selectedElements } from '@/lib/design/editor-state';
 import { isDeletable } from '@/lib/design/elements';
@@ -243,6 +245,7 @@ function useSwatches(): readonly DesignColor[] {
 
 function TextProperties({ e, update, end }: TypeProps<'text'>) {
   const t = useTranslations('designs.editor.props');
+  const locale = useLocale();
   const swatches = useSwatches();
   const weights = DESIGN_FONT_INFO[e.font].weights;
   return (
@@ -258,6 +261,23 @@ function TextProperties({ e, update, end }: TypeProps<'text'>) {
           className="rounded-md border bg-background p-2 text-sm font-normal text-foreground"
         />
       </label>
+      {/* Owner 2026-12-18: the title placeholder becomes the event's name on the share page. */}
+      {isEventNamePlaceholder(e.text) ? (
+        <p className="text-xs text-muted-foreground">{t('eventNameHint')}</p>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="justify-self-start"
+          onClick={() => {
+            update({ text: DESIGN_EVENT_NAME_PLACEHOLDER[locale] }, 'text');
+            end();
+          }}
+        >
+          {t('useEventName')}
+        </Button>
+      )}
       <SelectField
         label={t('font')}
         value={e.font}

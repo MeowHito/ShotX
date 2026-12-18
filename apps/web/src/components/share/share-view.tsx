@@ -284,6 +284,7 @@ function DesignedCard({
         actions={actions}
         scanAvailable={meta.faceSearch.available}
         scanButtonsRef={scanButtonsRef}
+        eventName={meta.details?.title}
         label={tDesign('label')}
         // The first screen is the whole viewport, the artboard included: it starts at the top of
         // the page under the transparent top bar (only the safe area above it), as big as the

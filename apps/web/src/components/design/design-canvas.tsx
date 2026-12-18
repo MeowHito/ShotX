@@ -7,6 +7,7 @@ import {
   type DesignElement,
   type DesignElementOf,
   type ShareMode,
+  designTextFor,
 } from '@shotx/shared';
 import { cn } from '@shotx/ui';
 import { CameraIcon, CircleHelpIcon, ImageIcon, ImagesIcon, LoaderCircleIcon } from 'lucide-react';
@@ -97,6 +98,11 @@ export interface DesignCanvasProps {
    * not known yet (an empty square, never a wrong code).
    */
   qrUrl?: string | null;
+  /**
+   * The event's name, shown in place of the templates' title placeholder (owner,
+   * 2026-12-18). Undefined (editor, design list): the text as typed.
+   */
+  eventName?: string | null;
   /** Mini previews: hidden from assistive technology. */
   decorative?: boolean;
   /** Accessible name of the design (share page). */
@@ -233,14 +239,22 @@ export function textStyle(e: DesignElementOf<'text'>): CSSProperties {
   };
 }
 
-function TextElement({ e, editing }: { e: DesignElementOf<'text'>; editing: boolean }) {
+function TextElement({
+  e,
+  editing,
+  eventName,
+}: {
+  e: DesignElementOf<'text'>;
+  editing: boolean;
+  eventName: string | null | undefined;
+}) {
   return (
     <div
       data-element-type="text"
       style={{ ...textStyle(e), width: '100%', visibility: editing ? 'hidden' : undefined }}
     >
       {/* A text node: whatever was typed shows as typed, never as markup. */}
-      {e.text}
+      {designTextFor(e.text, eventName)}
     </div>
   );
 }
@@ -611,7 +625,9 @@ function ElementView({ e, props }: { e: DesignElement; props: DesignCanvasProps 
   let content: ReactNode;
   switch (e.type) {
     case 'text':
-      content = <TextElement e={e} editing={props.editingId === e.id} />;
+      content = (
+        <TextElement e={e} editing={props.editingId === e.id} eventName={props.eventName} />
+      );
       break;
     case 'shape':
       content = <ShapeElement e={e} />;

@@ -148,6 +148,7 @@ function DisplayScreen({
         doc={doc}
         assets={assets}
         mode={meta.mode}
+        eventName={meta.details?.title}
         layout={{ kind: 'fill' }}
         photos={photos ?? []}
         qrUrl={origin === null ? null : `${origin}${meta.path}`}

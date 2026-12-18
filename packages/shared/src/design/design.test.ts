@@ -623,3 +623,43 @@ describe('loadDesignConfig', () => {
     }
   });
 });
+
+describe("the event's name in designs (owner, 2026-12-18)", () => {
+  it('reads the templates’ title placeholder, in every language, as the event name', async () => {
+    const t = await import('./templates');
+    for (const locale of SUPPORTED_LOCALES) {
+      const title = t.DESIGN_EVENT_NAME_PLACEHOLDER[locale];
+      expect(t.isEventNamePlaceholder(title)).toBe(true);
+      expect(t.isEventNamePlaceholder(` ${title}\n`)).toBe(true);
+      expect(t.designTextFor(title, 'งานวิ่ง 2569')).toBe('งานวิ่ง 2569');
+      // Unknown name (editor, templates): the text as typed.
+      expect(t.designTextFor(title, undefined)).toBe(title);
+      expect(t.designTextFor(title, '  ')).toBe(title);
+      // Every template's title is the placeholder.
+      for (const id of t.DESIGN_TEMPLATE_IDS) {
+        const texts = t
+          .designTemplateDoc(id, locale)
+          .elements.flatMap((e) => (e.type === 'text' ? [e.text] : []));
+        expect(texts.some(t.isEventNamePlaceholder), `${id} ${locale}`).toBe(true);
+      }
+    }
+    // Other words stay as typed.
+    expect(t.designTextFor('Pocari Sweat Trail 2026', 'งานวิ่ง')).toBe('Pocari Sweat Trail 2026');
+    expect(t.designTextFor('ชื่องานของคุณ 2026', 'งานวิ่ง')).toBe('ชื่องานของคุณ 2026');
+    expect(t.DESIGN_STARTER_TEMPLATE_ID).toBe('clean-white-card');
+    // The starter shows the event's name; the logo box and "date · venue" are hidden.
+    const starter = t.designStarterDoc();
+    const shown = starter.elements.filter((e) => !e.hidden).map((e) => e.id);
+    expect(shown).toEqual([
+      'card',
+      'title',
+      'subtitle',
+      'face-icon',
+      'scan-buttons',
+      'help-button',
+    ]);
+    expect(starter.elements.map((e) => e.id)).toEqual(
+      t.designTemplateDoc('clean-white-card').elements.map((e) => e.id),
+    );
+  });
+});

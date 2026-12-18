@@ -1083,6 +1083,8 @@ export const zhStudio: StudioMessages = {
         swatches: '设计中的颜色',
         hex: '颜色代码',
         text: '文字',
+        eventNameHint: '在分享页上，这段文字会自动显示为活动名称。想用其他文字，直接改写即可。',
+        useEventName: '这里改用活动名称',
       },
       previewDialog: {
         title: '以观众身份预览',

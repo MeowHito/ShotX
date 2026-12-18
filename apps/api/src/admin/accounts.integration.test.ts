@@ -7,6 +7,7 @@ import {
   files,
   folders,
   type Folder,
+  shareDesigns,
   storageUsage,
   userPasswordCredentials,
   users,
@@ -23,8 +24,10 @@ import {
   type AuthTokenResponse,
   BILLING_ROUTES as B,
   cashPaymentSchema,
+  designStarterDoc,
   DRIVE_ROUTES,
   driveUsageResponseSchema,
+  isEventNamePlaceholder,
   listAdminUsersResponseSchema,
   listCashPaymentsResponseSchema,
   ME_ROUTES,
@@ -286,6 +289,18 @@ for (const backend of DATABASE_BACKENDS) {
             .from(storageUsage)
             .where(eq(storageUsage.photographerId, created.id)),
         ).toHaveLength(1);
+        // Owner 2026-12-18: the account starts with the white card as its default design, its
+        // title the placeholder that shows the event's name.
+        const designs = await api.db
+          .select()
+          .from(shareDesigns)
+          .where(eq(shareDesigns.ownerId, created.id));
+        expect(designs).toHaveLength(1);
+        expect(designs[0]).toMatchObject({ name: 'การ์ดขาวเรียบ', isDefault: true, revision: 1 });
+        expect(designs[0]?.doc).toEqual(designStarterDoc());
+        expect(
+          designs[0]?.doc.elements.some((e) => e.type === 'text' && isEventNamePlaceholder(e.text)),
+        ).toBe(true);
         const [audit] = await h.audits('admin.user.created', created.id);
         expect(audit).toMatchObject({
           actorId: boss.id,

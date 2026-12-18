@@ -80,6 +80,32 @@ describe('DesignCanvas: the one renderer (ADR 0013)', () => {
     expect((two as HTMLElement).style.whiteSpace).toBe('pre-wrap');
   });
 
+  it("owner 2026-12-18: the title placeholder shows the event's name where one is known", () => {
+    const doc = withElements(
+      text('title', 'ชื่องานของคุณ'),
+      text('own', 'Pocari Sweat Trail 2026'),
+    );
+    const at = (container: HTMLElement, id: string) =>
+      container.querySelector(`[data-element-id="${id}"] [data-element-type="text"]`)?.textContent;
+    const live = renderIn(
+      <DesignCanvas
+        doc={doc}
+        assets={{}}
+        mode="gallery"
+        layout={{ kind: 'artboard', unit: 1 }}
+        eventName="พิธีถวายดอกไม้จันทน์"
+      />,
+    );
+    expect(at(live.container, 'title')).toBe('พิธีถวายดอกไม้จันทน์');
+    expect(at(live.container, 'own')).toBe('Pocari Sweat Trail 2026');
+    live.unmount();
+    // The editor and the design list: the text as typed.
+    const editor = renderIn(
+      <DesignCanvas doc={doc} assets={{}} mode="gallery" layout={{ kind: 'artboard', unit: 1 }} />,
+    );
+    expect(at(editor.container, 'title')).toBe('ชื่องานของคุณ');
+  });
+
   it('uses the chosen self-hosted font; Latin-only faces fall back to Noto Sans Thai for Thai', () => {
     const doc = withElements(
       text('kanit', 'คณิต', { font: 'kanit' }),

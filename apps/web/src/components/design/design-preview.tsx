@@ -13,6 +13,7 @@ export function DesignPreview({
   assets,
   width,
   mode = 'gallery',
+  eventName,
   className,
 }: {
   doc: DesignDoc;
@@ -20,6 +21,8 @@ export function DesignPreview({
   /** CSS pixels. */
   width: number;
   mode?: ShareMode;
+  /** The event whose link this previews: its name in place of the title placeholder. */
+  eventName?: string | null;
   className?: string;
 }) {
   const unit = width / DESIGN_ARTBOARD.width;
@@ -33,6 +36,7 @@ export function DesignPreview({
         doc={doc}
         assets={assets}
         mode={mode}
+        eventName={eventName}
         layout={{ kind: 'artboard', unit }}
         decorative
       />

@@ -107,8 +107,9 @@ describe('share page with a design (ADR 0013), phone viewport', () => {
     renderSharePage(fake, share.token);
 
     const card = await screen.findByRole('region', { name: th.share.design.label });
-    // The template's own text, as text.
-    expect(within(card).getByText('ชื่องานของคุณ')).toBeInTheDocument();
+    // Owner 2026-12-18: the template's title placeholder shows the event's name, as text.
+    expect(within(card).getByText(share.title)).toBeInTheDocument();
+    expect(within(card).queryByText('ชื่องานของคุณ')).not.toBeInTheDocument();
     expect(within(card).getByRole('button', { name: th.share.design.camera })).toBeInTheDocument();
     expect(
       within(card).getByRole('button', { name: th.share.design.choosePhoto }),
