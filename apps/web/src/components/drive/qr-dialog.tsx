@@ -109,7 +109,7 @@ function QrBody({ target }: { target: QrTarget }) {
 
   async function copy() {
     try {
-      await copyToClipboard(target.url);
+      await copyToClipboard(readableUrl(target.url));
       setMessage({ kind: 'info', text: tq('copied') });
     } catch {
       setMessage({ kind: 'error', text: target.url });

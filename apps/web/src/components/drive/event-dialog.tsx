@@ -256,7 +256,7 @@ function LinkSection({
 
   async function copy(url: string) {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(readableUrl(url));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {

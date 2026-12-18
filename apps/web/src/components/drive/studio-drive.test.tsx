@@ -81,8 +81,10 @@ describe('item menus', () => {
   it('opens the same menu from the kebab and from a right-click, with Windows shortcut hints', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    fake.addFile('IMG_0001.jpg');
-    renderStudio(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    fake.addFile('IMG_0001.jpg', gallery.id);
+    renderStudio(fake, { folderRef: gallery.id });
 
     await user.click(await kebab('IMG_0001.jpg'));
     const fromKebab = menuTexts();
@@ -106,8 +108,10 @@ describe('item menus', () => {
   it('shows ⌘ and ⌥ hints on a Mac (and iPadOS)', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    fake.addFile('IMG_0001.jpg');
-    renderStudio(fake, { nav: MAC });
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    fake.addFile('IMG_0001.jpg', gallery.id);
+    renderStudio(fake, { folderRef: gallery.id, nav: MAC });
     await user.click(await kebab('IMG_0001.jpg'));
     expect(item(th.itemMenu.rename)).toHaveTextContent('⌥⌘E');
     expect(item(th.itemMenu.copy)).toHaveTextContent('⌘C ⌘V');
@@ -149,14 +153,16 @@ describe('item menus', () => {
   it('disables what isn’t possible yet, and adapts to a selection of several', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    fake.addFile('IMG_0001.jpg');
-    fake.addFile('IMG_0002.jpg');
-    fake.addFile('clip.mp4', null, {
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    fake.addFile('IMG_0001.jpg', gallery.id);
+    fake.addFile('IMG_0002.jpg', gallery.id);
+    fake.addFile('clip.mp4', gallery.id, {
       status: 'processing',
       mediaKind: 'video',
       thumbUrl: undefined,
     });
-    renderStudio(fake);
+    renderStudio(fake, { folderRef: gallery.id });
 
     await user.click(await kebab('clip.mp4'));
     expect(item(th.itemMenu.download)).toHaveAttribute('aria-disabled', 'true');
@@ -193,9 +199,9 @@ describe('item menus', () => {
     const share = {
       id: crypto.randomUUID(),
       token: 'aB3dE5fG7hJ9kL1mN3pQ5r',
-      slug: 'shared',
-      path: '/s/shared',
-      url: 'https://photos.example.com/s/shared',
+      slug: 'งาน-วิ่ง',
+      path: `/${encodeURIComponent('งาน-วิ่ง')}`,
+      url: `https://photos.example.com/${encodeURIComponent('งาน-วิ่ง')}`,
       target: { type: 'folder', id: shared.id, name: 'Shared', unavailable: false },
       mode: 'gallery',
       allowDownload: true,
@@ -232,7 +238,8 @@ describe('item menus', () => {
       await user.keyboard('{ArrowDown}');
     }
     await user.keyboard('{Enter}');
-    expect(writeText).toHaveBeenCalledWith(share.url);
+    // Owner 2026-12-18: the pasted link reads as the event's name, not percent-escapes.
+    expect(writeText).toHaveBeenCalledWith('https://photos.example.com/งาน-วิ่ง');
     expect(await screen.findByText(th.itemMenu.linkCopied)).toBeInTheDocument();
     expect(fake.callsTo(SHARE_ROUTES.list).some((c) => c.path.includes('folderId='))).toBe(false);
   });
@@ -242,9 +249,11 @@ describe('keyboard shortcuts and selection', () => {
   it('acts on the focused item: rename, download, trash; never while typing in a dialog', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    const file = fake.addFile('IMG_0001.jpg');
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    const file = fake.addFile('IMG_0001.jpg', gallery.id);
     const startDownload = vi.fn();
-    renderStudio(fake, { startDownload });
+    renderStudio(fake, { folderRef: gallery.id, startDownload });
     await screen.findByTitle('IMG_0001.jpg');
 
     primary('IMG_0001.jpg').focus();
@@ -269,8 +278,10 @@ describe('keyboard shortcuts and selection', () => {
 
   it('ignores keys during IME composition (Thai input)', async () => {
     const fake = new FakeApi();
-    fake.addFile('IMG_0001.jpg');
-    renderStudio(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    fake.addFile('IMG_0001.jpg', gallery.id);
+    renderStudio(fake, { folderRef: gallery.id });
     await screen.findByTitle('IMG_0001.jpg');
     primary('IMG_0001.jpg').focus();
     fireEvent.keyDown(document.activeElement as Element, {
@@ -285,8 +296,10 @@ describe('keyboard shortcuts and selection', () => {
   it('selects all with Ctrl+A, clears with Esc, and moves focus with arrows (Shift extends)', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    for (const n of ['a.jpg', 'b.jpg', 'c.jpg']) fake.addFile(n);
-    renderStudio(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    for (const n of ['a.jpg', 'b.jpg', 'c.jpg']) fake.addFile(n, gallery.id);
+    renderStudio(fake, { folderRef: gallery.id });
     await screen.findByTitle('c.jpg');
 
     primary('a.jpg').focus();
@@ -306,9 +319,11 @@ describe('keyboard shortcuts and selection', () => {
   it('Ctrl+click toggles and Shift+click selects a range; in selection mode a folder tap selects it', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    fake.addFolder('Event');
-    for (const n of ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']) fake.addFile(n);
-    renderStudio(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    fake.addFolder('Event', gallery.id);
+    for (const n of ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']) fake.addFile(n, gallery.id);
+    renderStudio(fake, { folderRef: gallery.id });
     await screen.findByTitle('d.jpg');
 
     await user.click(primary('a.jpg'));
@@ -330,8 +345,10 @@ describe('trash safety', () => {
   it('on a Mac a plain ⌫ does nothing; ⌘⌫ trashes, and the notice can undo it', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    const file = fake.addFile('IMG_0001.jpg');
-    renderStudio(fake, { nav: MAC });
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    const file = fake.addFile('IMG_0001.jpg', gallery.id);
+    renderStudio(fake, { folderRef: gallery.id, nav: MAC });
     await screen.findByTitle('IMG_0001.jpg');
 
     primary('IMG_0001.jpg').focus();
@@ -354,8 +371,10 @@ describe('trash safety', () => {
   it('offers undo after trashing from the menu, the selection bar and Delete', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    for (const n of ['a.jpg', 'b.jpg', 'c.jpg']) fake.addFile(n);
-    renderStudio(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    for (const n of ['a.jpg', 'b.jpg', 'c.jpg']) fake.addFile(n, gallery.id);
+    renderStudio(fake, { folderRef: gallery.id });
     await screen.findByTitle('c.jpg');
 
     // The item menu.
@@ -421,8 +440,10 @@ describe('copy, folder ZIP and details', () => {
   it('"ทำสำเนา" copies next to the original as "name (2)"', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    fake.addFile('IMG_0001.jpg');
-    renderStudio(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    fake.addFile('IMG_0001.jpg', gallery.id);
+    renderStudio(fake, { folderRef: gallery.id });
     await user.click(await kebab('IMG_0001.jpg'));
     await user.click(item(th.itemMenu.copy));
     expect(await screen.findByTitle('IMG_0001 (2).jpg')).toBeInTheDocument();
@@ -480,8 +501,10 @@ describe('copy, folder ZIP and details', () => {
 describe('touch', () => {
   it('a long-press (500 ms) opens the item menu on tablets, and the following tap does nothing', async () => {
     const fake = new FakeApi();
-    fake.addFile('IMG_0001.jpg');
-    renderStudio(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    fake.addFile('IMG_0001.jpg', gallery.id);
+    renderStudio(fake, { folderRef: gallery.id });
     const target = await screen.findByTitle('IMG_0001.jpg');
     fireEvent.pointerDown(target, { pointerType: 'touch', clientX: 50, clientY: 60 });
     await act(() => new Promise((r) => setTimeout(r, 550)));
@@ -493,8 +516,10 @@ describe('touch', () => {
 
   it('moving the finger is a scroll, not a long-press', async () => {
     const fake = new FakeApi();
-    fake.addFile('IMG_0001.jpg');
-    renderStudio(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    fake.addFile('IMG_0001.jpg', gallery.id);
+    renderStudio(fake, { folderRef: gallery.id });
     const target = await screen.findByTitle('IMG_0001.jpg');
     fireEvent.pointerDown(target, { pointerType: 'touch', clientX: 50, clientY: 60 });
     fireEvent.pointerMove(target, { pointerType: 'touch', clientX: 50, clientY: 120 });
@@ -514,8 +539,10 @@ describe('touch', () => {
     );
     const user = userEvent.setup();
     const fake = new FakeApi();
-    fake.addFile('IMG_0001.jpg');
-    renderStudio(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    fake.addFile('IMG_0001.jpg', gallery.id);
+    renderStudio(fake, { folderRef: gallery.id });
     await user.click(await kebab('IMG_0001.jpg'));
     const sheet = await screen.findByRole('dialog', { name: 'IMG_0001.jpg' });
     const rename = within(sheet).getByRole('button', { name: th.itemMenu.rename });

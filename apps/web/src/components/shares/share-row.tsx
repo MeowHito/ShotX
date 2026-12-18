@@ -64,7 +64,7 @@ export function ShareRow({
 
   async function copy() {
     try {
-      await copyText(share.url);
+      await copyText(readableUrl(share.url));
       setMessage({ kind: 'info', text: t('shares.copied') });
     } catch (err) {
       setMessage({ kind: 'error', text: describe(err) });

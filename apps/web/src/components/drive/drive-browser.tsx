@@ -65,6 +65,7 @@ import {
 } from '@/lib/drive/queries';
 import { pollOwnerZipJob, startBrowserDownload } from '@/lib/downloads/downloads';
 import { useErrorMessage } from '@/lib/errors/use-error-message';
+import { readableUrl } from '@/lib/share/readable-url';
 import { copyToClipboard } from '@/lib/studio/clipboard';
 import { useOwnerDownload, useUpdateShare } from '@/lib/studio/queries';
 import { clickSelect, type SelectKeys } from '@/lib/studio/selection';
@@ -194,7 +195,10 @@ export function DriveBrowser({
   // The card overviews mount only where they show (no QR or stats requests on phones).
   const wide = useMediaQuery(OVERVIEW_MEDIA);
 
-  const items = listing.items;
+  // Owner 2026-12-18: the Events page shows events only. A photo outside every event (an old
+  // upload) is listed on the Recent page with its "outside events" notice, not under the cards.
+  const items =
+    folderId === null ? listing.items.filter((i) => i.kind === 'folder') : listing.items;
   // Folders come first in every listing (drive cursor), so the two sections keep that order.
   const allEvents = items.filter((i): i is DriveFolder => i.kind === 'folder');
   // ADR 0024: the tabs and the name filter narrow the events shown (the loaded ones).
@@ -505,7 +509,8 @@ export function DriveBrowser({
 
   async function copyLink(share: Pick<OwnerShare, 'url'>) {
     try {
-      await copyToClipboard(share.url);
+      // Owner 2026-12-18: the event's name shows in the pasted link.
+      await copyToClipboard(readableUrl(share.url));
       setNotice({ kind: 'info', text: t('itemMenu.linkCopied') });
     } catch (error) {
       setNotice({ kind: 'error', text: describe(error) });

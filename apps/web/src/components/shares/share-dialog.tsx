@@ -5,6 +5,7 @@ import { Alert, Button, Dialog, DialogContent, DialogHeader, DialogTitle } from 
 import { PlusIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { readableUrl } from '@/lib/share/readable-url';
 import { copyToClipboardWhenReady } from '@/lib/studio/clipboard';
 import { useCreateShare, useMe, useShares } from '@/lib/studio/queries';
 import { LinkDesignPicker } from './link-design-picker';
@@ -133,7 +134,9 @@ function ShareDialogBody({
               });
               if (onCreatedAndCopied !== undefined) {
                 // Started in the submit handler itself (before any await) so Safari allows it.
-                const copying = copyToClipboardWhenReady(creating.then((share) => share.url));
+                const copying = copyToClipboardWhenReady(
+                  creating.then((share) => readableUrl(share.url)),
+                );
                 copying.catch(() => undefined); // awaited below, after `creating`
                 await creating;
                 try {

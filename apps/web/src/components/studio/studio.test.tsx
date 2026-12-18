@@ -186,7 +186,8 @@ describe('share management', () => {
     expect(share?.slug).toBe('งานวิ่ง-2569');
     expect(share?.url).toBe(`https://photos.example.com/${encodeURIComponent('งานวิ่ง-2569')}`);
     expect(share?.url).not.toContain(share?.token ?? '-');
-    expect(writeText).toHaveBeenCalledWith(share?.url);
+    // Owner 2026-12-18: the copied link reads as the event's name.
+    expect(writeText).toHaveBeenCalledWith(decodeURI(share?.url ?? ''));
     writeText.mockClear();
 
     await choose(folder.name, th.itemMenu.share, th.itemMenu.createShare);
@@ -194,7 +195,7 @@ describe('share management', () => {
     expect(await within(reopened).findByText(decodeURI(share?.url ?? ''))).toBeInTheDocument();
     expect(within(reopened).getByText(/มีรหัสผ่าน/)).toBeInTheDocument();
     await userEvent.click(within(reopened).getByRole('button', { name: th.shares.copy }));
-    expect(writeText).toHaveBeenCalledWith(share?.url);
+    expect(writeText).toHaveBeenCalledWith(decodeURI(share?.url ?? ''));
     expect(await within(reopened).findByText(th.shares.copied)).toBeInTheDocument();
 
     // The "delete my face" link to send on request (studio only; ADR 0011 decision 2).
@@ -219,9 +220,11 @@ describe('share management', () => {
     const writeText = vi.fn(() => Promise.reject(new Error('NotAllowedError')));
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const fake = new FakeApi({ faceSearch: true });
-    const folder = fake.addFolder('Event');
-    const file = fake.addFile('a.jpg');
-    renderWithProviders(<DriveBrowser folderRef={DRIVE_ROOT} />, { api: apiClientFor(fake.fetch) });
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    const folder = fake.addFolder('Event', gallery.id);
+    const file = fake.addFile('a.jpg', gallery.id);
+    renderWithProviders(<DriveBrowser folderRef={gallery.id} />, { api: apiClientFor(fake.fetch) });
     await choose(folder.name, th.itemMenu.share, th.itemMenu.createShare);
     let dialog = await screen.findByRole('dialog');
     await userEvent.click(
@@ -348,9 +351,11 @@ describe('face index (always on, ADR 0011), folder cover and owner download', ()
 
   it('downloads the owner original through GET /drive/files/:id/download', async () => {
     const fake = new FakeApi();
-    const file = fake.addFile('IMG_0001.jpg');
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    const file = fake.addFile('IMG_0001.jpg', gallery.id);
     const startDownload = vi.fn();
-    renderWithProviders(<DriveBrowser folderRef={DRIVE_ROOT} startDownload={startDownload} />, {
+    renderWithProviders(<DriveBrowser folderRef={gallery.id} startDownload={startDownload} />, {
       api: apiClientFor(fake.fetch),
     });
     await choose(file.name, th.itemMenu.download);

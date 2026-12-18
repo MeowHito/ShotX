@@ -75,12 +75,24 @@ describe('DriveBrowser', () => {
 
   it('loads the next cursor page as the grid scrolls (infinite scroll)', async () => {
     const fake = new FakeApi({ pageSize: 4 });
-    for (let i = 1; i <= 10; i++) fake.addFile(`IMG_${String(i).padStart(4, '0')}.jpg`);
-    renderDrive(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    for (let i = 1; i <= 10; i++) fake.addFile(`IMG_${String(i).padStart(4, '0')}.jpg`, gallery.id);
+    renderDrive(fake, gallery.id);
     await waitFor(() => expect(screen.getByText('IMG_0010.jpg')).toBeInTheDocument());
     const pages = fake.callsTo(DRIVE_ROUTES.listChildren);
     expect(pages.length).toBe(3);
-    expect(pages[1]?.path).toBe('/drive/folders/root/children');
+    expect(pages[1]?.path).toBe(`/drive/folders/${gallery.id}/children`);
+  });
+
+  it('owner 2026-12-18: the Events page lists events only, never photos outside an event', async () => {
+    const fake = new FakeApi();
+    fake.addFolder('งานวิ่ง');
+    fake.addFile('DSCF6102 #2.jpg');
+    renderDrive(fake);
+    expect(await screen.findByRole('list', { name: th.event.events })).toBeInTheDocument();
+    expect(screen.queryByText('DSCF6102 #2.jpg')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: th.event.files })).not.toBeInTheDocument();
   });
 
   it('shows an empty state', async () => {
@@ -145,8 +157,10 @@ describe('DriveBrowser', () => {
   it('ADR 0023: renames a file from its name without the extension, validated on the client', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    fake.addFile('IMG_0001.jpg');
-    renderDrive(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    fake.addFile('IMG_0001.jpg', gallery.id);
+    renderDrive(fake, gallery.id);
     await user.click(
       await screen.findByRole('button', {
         name: th.drive.itemActions.replace('{name}', 'IMG_0001.jpg'),
@@ -174,10 +188,12 @@ describe('DriveBrowser', () => {
   it('multi-selects items and moves them to the trash in one request', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    const a = fake.addFile('a.jpg');
-    const b = fake.addFile('b.jpg');
-    fake.addFile('c.jpg');
-    renderDrive(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    const a = fake.addFile('a.jpg', gallery.id);
+    const b = fake.addFile('b.jpg', gallery.id);
+    fake.addFile('c.jpg', gallery.id);
+    renderDrive(fake, gallery.id);
     await user.click(await screen.findByRole('checkbox', { name: 'เลือก a.jpg' }));
     await user.click(screen.getByRole('checkbox', { name: 'เลือก b.jpg' }));
     expect(screen.getByText('เลือกแล้ว 2 รายการ')).toBeInTheDocument();
@@ -198,15 +214,18 @@ describe('DriveBrowser', () => {
   it('moves items with the folder picker and blocks moving a folder into itself', async () => {
     const user = userEvent.setup();
     const fake = new FakeApi();
-    const archive = fake.addFolder('Archive');
-    const event = fake.addFolder('Event');
-    const file = fake.addFile('a.jpg');
-    renderDrive(fake);
+    // Photos live in an event: the Events page lists events only (owner 2026-12-18).
+    const gallery = fake.addFolder('Gallery');
+    const archive = fake.addFolder('Archive', gallery.id);
+    const event = fake.addFolder('Event', gallery.id);
+    const file = fake.addFile('a.jpg', gallery.id);
+    renderDrive(fake, gallery.id);
 
     await user.click(await screen.findByRole('checkbox', { name: 'เลือก Event' }));
     await user.click(screen.getByRole('checkbox', { name: 'เลือก a.jpg' }));
     await user.click(screen.getByRole('button', { name: th.drive.move }));
     const dialog = await screen.findByRole('dialog', { name: 'ย้าย 2 รายการไปที่' });
+    await user.click(await within(dialog).findByRole('button', { name: 'เปิดอีเวนต์ Gallery' }));
 
     // The folder being moved can't be opened; moving to where they are now is disabled.
     expect(await within(dialog).findByRole('button', { name: 'เปิดอีเวนต์ Event' })).toBeDisabled();
